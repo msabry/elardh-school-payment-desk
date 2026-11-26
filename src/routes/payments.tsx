@@ -4,7 +4,7 @@ import { toast } from "sonner";
 import { ArrowRight, Loader2, Paperclip, Banknote } from "lucide-react";
 
 import { supabase } from "@/integrations/supabase/client";
-import { lovable } from "@/integrations/lovable";
+import { signInWithGoogle } from "@/lib/google-sign-in";
 import {
   analyzeSms,
   getSuppliers,
@@ -109,9 +109,7 @@ function PaymentsPage() {
 
   async function signIn() {
     setSigningIn(true);
-    const result = await lovable.auth.signInWithOAuth("google", {
-      redirect_uri: window.location.origin,
-    });
+    const result = await signInWithGoogle();
     if (result.error) {
       toast.error("فشل تسجيل الدخول. حاول مرة أخرى.");
       setSigningIn(false);

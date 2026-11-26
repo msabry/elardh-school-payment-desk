@@ -11,7 +11,7 @@ import {
 } from "lucide-react";
 
 import { supabase } from "@/integrations/supabase/client";
-import { lovable } from "@/integrations/lovable";
+import { signInWithGoogle } from "@/lib/google-sign-in";
 import {
   confirmTransaction,
   getMasterData,
@@ -99,9 +99,7 @@ function ReviewPage() {
 
   async function signIn() {
     setSigningIn(true);
-    const result = await lovable.auth.signInWithOAuth("google", {
-      redirect_uri: window.location.origin,
-    });
+    const result = await signInWithGoogle();
     if (result.error) {
       toast.error("فشل تسجيل الدخول. حاول مرة أخرى.");
       setSigningIn(false);
