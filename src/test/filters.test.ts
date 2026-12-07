@@ -4,6 +4,7 @@ import {
   applyFilters,
   cairoDateString,
   canMarkMissing,
+  canMarkMistake,
   emptyFilters,
   findMismatches,
   isProgramActive,
@@ -79,6 +80,25 @@ describe("missing review status", () => {
     expect(canMarkMissing("pending")).toBe(true);
     expect(canMarkMissing("missing")).toBe(true);
     expect(canMarkMissing(" confirmed ")).toBe(false);
+  });
+});
+
+describe("has a mistake review status", () => {
+  it("allows Accountant 1 to flag the other accountant's pending entry", () => {
+    expect(canMarkMistake("accountant1", "pending", "first@example.com", "second@example.com")).toBe(true);
+  });
+  it("does not give Accountant 2 the mistake action", () => {
+    expect(canMarkMistake("accountant2", "pending", "second@example.com", "first@example.com")).toBe(false);
+  });
+  it("does not change a confirmed transaction to has a mistake", () => {
+    expect(canMarkMistake("accountant1", "confirmed", "first@example.com", "second@example.com")).toBe(false);
+  });
+  it("does not let Accountant 1 review their own transaction", () => {
+    expect(canMarkMistake("accountant1", "pending", "first@example.com", " FIRST@example.com ")).toBe(false);
+  });
+  it("finds transactions with the has a mistake status", () => {
+    const flagged = { id: 3, wallet: "cash", status: "has a mistake", transactionDate: "2026-12-07" };
+    expect(applyFilters([...items, flagged], { ...emptyFilters, status: "has a mistake" })).toEqual([flagged]);
   });
 });
 

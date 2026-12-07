@@ -23,6 +23,7 @@ export function TxFiltersBar({ value, onChange }: { value: TxFilters; onChange: 
           <option value="pending">في انتظار المراجعة</option>
           <option value="confirmed">مؤكد</option>
           <option value="missing">مفقود</option>
+          <option value="has a mistake">به خطأ</option>
         </select>
       </label>
       <label className="text-xs">

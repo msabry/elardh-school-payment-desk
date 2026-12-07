@@ -9,3 +9,4 @@
 > the editor, so keep the branch in a working state.
 <!-- LOVABLE:END -->
 - AI SMS parsing lives server-only in src/lib/sms-ai.server.ts (Lovable AI Gateway, Responses API, structured output); pure filter/mismatch logic in src/lib/filters.ts so it is unit-tested.
+- Validate mistake-status eligibility with the shared pure rule in filters.ts and check the caller's Accountants-sheet role server-side before writing; hiding the action alone does not enforce permissions.

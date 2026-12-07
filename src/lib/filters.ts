@@ -46,6 +46,14 @@ export const isValidWallet = (wallet: string | undefined | null) =>
 /** Confirmed transactions are final; every other status can be marked missing. */
 export const canMarkMissing = (status: string) => status.trim().toLowerCase() !== "confirmed";
 
+/** Only Accountant 1 can flag another accountant's unconfirmed transaction. */
+export function canMarkMistake(role: string, status: string, reviewerEmail: string, recordedBy: string): boolean {
+  const reviewer = reviewerEmail.trim().toLowerCase();
+  return role.trim().toLowerCase() === "accountant1" &&
+    status.trim().toLowerCase() !== "confirmed" &&
+    Boolean(reviewer) && recordedBy.trim().toLowerCase() !== reviewer;
+}
+
 /** Filter by wallet, status and inclusive transaction_date range (YYYY-MM-DD). */
 export function applyFilters<T extends { wallet: string; status: string; transactionDate: string }>(
   items: T[],

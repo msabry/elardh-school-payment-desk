@@ -90,7 +90,7 @@ function TransactionsPage() {
                   <p className="mt-1 text-xs text-muted-foreground">
                     {isSupplierPayment(t.transactionType) ? "دفعة لمورّد" : "تحصيل عميل"} ·{" "}
                     {formatDate(t.transactionDate)} · {WALLET_LABELS[t.wallet] ?? "—"} ·{" "}
-                    {t.status === "confirmed" ? "مؤكد" : t.status === "missing" ? "مفقود" : "في انتظار المراجعة"}
+                    {t.status === "confirmed" ? "مؤكد" : t.status === "missing" ? "مفقود" : t.status === "has a mistake" ? "به خطأ" : "في انتظار المراجعة"}
                   </p>
                   {(t.kidName || t.programName) && (
                     <p className="mt-1 text-xs">

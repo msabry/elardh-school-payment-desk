@@ -1,5 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import {
   ArrowRight,
@@ -18,11 +19,13 @@ import {
   getMyRole,
   getTransactionsForReview,
   markTransactionMissing,
+  markTransactionMistake,
   type MasterData,
   type ReviewTransaction,
 } from "@/lib/collections.functions";
 
 import { TxFiltersBar } from "@/components/tx-filters";
+import { Button } from "@/components/ui/button";
 import { activeProgramIds, applyFilters, emptyFilters, isSupplierPayment, pickActiveEnrollment, transactionDay, type TxFilters } from "@/lib/filters";
 
 const WALLET_LABELS: Record<string, string> = {
@@ -64,6 +67,7 @@ function ReviewPage() {
   const [load, setLoad] = useState<Load>({ state: "loading" });
   const [signingIn, setSigningIn] = useState(false);
   const [confirming, setConfirming] = useState<string | null>(null);
+  const flagMistake = useServerFn(markTransactionMistake);
 
   async function refresh() {
     const { data } = await supabase.auth.getSession();
@@ -168,6 +172,25 @@ function ReviewPage() {
     } catch (e) {
       console.error(e);
       toast.error(e instanceof Error ? e.message : "لم نتمكن من تعليم العملية كمفقودة");
+    } finally {
+      setConfirming(null);
+    }
+  }
+
+  async function markMistake(t: ReviewTransaction) {
+    setConfirming(t.transactionId);
+    const notes = editOf(t).notes.trim();
+    try {
+      await flagMistake({ data: { transactionId: t.transactionId, notes } });
+      toast.success("تم تعليم العملية بأنها بها خطأ");
+      setLoad((prev) => prev.state === "ready" ? {
+        ...prev,
+        items: prev.items.map((x) => x.transactionId === t.transactionId
+          ? { ...x, status: "has a mistake", notes } : x),
+      } : prev);
+    } catch (e) {
+      console.error(e);
+      toast.error(e instanceof Error ? e.message : "لم نتمكن من تعليم العملية بأنها بها خطأ");
     } finally {
       setConfirming(null);
     }
@@ -295,6 +318,12 @@ function ReviewPage() {
                   </p>
                 ) : (
                   <>
+                    {t.status === "has a mistake" && (
+                      <p className="mt-4 flex items-center justify-center gap-1.5 rounded-lg bg-destructive/10 px-4 py-2.5 text-sm font-medium text-destructive">
+                        <CircleAlert className="h-4 w-4" /> به خطأ
+                        {t.notes ? ` — ${t.notes}` : ""}
+                      </p>
+                    )}
                     {load.isAcc1 && load.master && (
                       <AccountantEdits
                         t={t}
@@ -329,6 +358,17 @@ function ReviewPage() {
                         )}
                         مفقود
                       </button>
+                      {load.isAcc1 && (
+                        <Button
+                          variant="outline"
+                          onClick={() => markMistake(t)}
+                          disabled={confirming !== null || t.status === "has a mistake"}
+                          className="col-span-2 h-10 border-destructive text-destructive hover:bg-destructive/10 hover:text-destructive"
+                        >
+                          {confirming === t.transactionId ? <Loader2 className="h-4 w-4 animate-spin" /> : <CircleAlert className="h-4 w-4" />}
+                          به خطأ
+                        </Button>
+                      )}
                     </div>
                   </>
                 )}

@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import {
   canMarkMissing,
+  canMarkMistake,
   isUsableMasterRow,
   isValidTransactionDate,
   isValidWallet,
@@ -261,6 +262,33 @@ export const markTransactionMissing = createServerFn({ method: "POST" })
   });
 
 export type Supplier = { id: string; name: string; phone: string };
+
+export const markTransactionMistake = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: { transactionId: string; notes?: string }) => {
+    if (!input?.transactionId) throw new Error("Transaction is required");
+    return input;
+  })
+  .handler(async ({ data, context }) => {
+    const email = (context.claims.email as string | undefined)?.trim().toLowerCase() ?? "";
+    const gw = await import("./google-gateway");
+    const [accountants = [], rows = []] = await gw.batchGetValues([
+      "Accountants!A2:C100",
+      "Transactions!A2:P1000",
+    ]);
+    const role = accountants.find((r) => (r[0] ?? "").trim().toLowerCase() === email)?.[2] ?? "";
+    const idx = rows.findIndex((r) => r[0] === data.transactionId);
+    const transaction = rows[idx];
+    if (idx < 0 || !transaction) throw new Error("العملية غير موجودة");
+    if (!canMarkMistake(role, transaction[13] ?? "pending", email, transaction[11] ?? "")) {
+      throw new Error("يمكن للمحاسب الأول فقط تعليم عمليات المحاسب الآخر غير المؤكدة بأنها بها خطأ");
+    }
+    // Keep transaction type (O) unchanged while saving status (N) and notes (P).
+    await gw.updateValues(`Transactions!N${idx + 2}:P${idx + 2}`, [[
+      "has a mistake", transaction[14] ?? "", data.notes ?? transaction[15] ?? "",
+    ]]);
+    return { ok: true as const };
+  });
 
 export const getSuppliers = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
