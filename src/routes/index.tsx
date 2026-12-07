@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { activeProgramIds, cairoDateString, findMismatches, isValidTransactionDate, pickActiveEnrollment } from "@/lib/filters";
+import { activeProgramIds, cairoDateString, findMismatches, isValidTransactionDate, matchesCustomerQuery, pickActiveEnrollment } from "@/lib/filters";
 import { SmartReadResult, customerSuggestions, type Extraction } from "@/components/smart-read";
 import { toast } from "sonner";
 import { BadgeCheck, Banknote, ListChecks, Loader2, LogOut, Paperclip, Search, Wallet } from "lucide-react";
@@ -254,7 +254,7 @@ function CustomerPicker({
   const matches = useMemo(() => {
     const q = query.trim().toLowerCase();
     if (!q) return customers.slice(0, 20);
-    return customers.filter((c) => c.name.toLowerCase().includes(q)).slice(0, 20);
+    return customers.filter((c) => matchesCustomerQuery(c, q)).slice(0, 20);
   }, [customers, query]);
 
   return (
@@ -270,7 +270,7 @@ function CustomerPicker({
             onChange(null);
           }}
           onFocus={() => setOpen(true)}
-          placeholder="اكتب أول حروف الاسم…"
+          placeholder="اسم العميل أو الأب أو مستخدم إنستاباي…"
           className="w-full bg-transparent py-3 text-sm outline-none"
         />
       </div>
@@ -289,6 +289,11 @@ function CustomerPicker({
               >
                 <span className="font-medium">{c.name}</span>
                 <span className="mr-2 text-xs text-muted-foreground">{c.id}</span>
+                {[c.fatherName, c.instapayUser1, c.instapayUser2].some(Boolean) && (
+                  <span className="mt-0.5 block text-xs text-muted-foreground">
+                    {[c.fatherName, c.instapayUser1, c.instapayUser2].filter(Boolean).join(" · ")}
+                  </span>
+                )}
               </button>
             </li>
           ))}
@@ -418,8 +423,8 @@ function Accountant1Form({ master }: { master: MasterData }) {
       toast.error("أدخل مبلغاً صحيحاً");
       return;
     }
-    if (!isValidTransactionDate(transactionDate)) {
-      toast.error("أدخل تاريخ العملية");
+    if (transactionDate && !isValidTransactionDate(transactionDate)) {
+      toast.error("أدخل تاريخ عملية صحيحاً");
       return;
     }
     if (!wallet) {
@@ -518,10 +523,9 @@ function Accountant1Form({ master }: { master: MasterData }) {
       />
 
       <div>
-        <label className={labelCls}>تاريخ العملية</label>
+        <label className={labelCls}>تاريخ العملية (اختياري — اليوم افتراضياً)</label>
         <input
           type="date"
-          required
           value={transactionDate}
           onChange={(e) => setTransactionDate(e.target.value)}
           className={inputCls}
@@ -619,6 +623,11 @@ function Accountant1Form({ master }: { master: MasterData }) {
 
 function Accountant2Form({ master }: { master: MasterData }) {
   const [customer, setCustomer] = useState<{ id: string; name: string } | null>(null);
+  const [kidId, setKidId] = useState("");
+  const kids = useMemo(
+    () => master.kids.filter((k) => k.customerId === customer?.id),
+    [master, customer],
+  );
   const [amount, setAmount] = useState("");
   const [transactionDate, setTransactionDate] = useState(() => cairoDateString());
   const [sms, setSms] = useState("");
@@ -643,7 +652,10 @@ function Accountant2Form({ master }: { master: MasterData }) {
       if (!amount && r.amount != null) setAmount(String(r.amount));
       if (!wallet && r.wallet) setWallet(r.wallet);
       const sug = customerSuggestions(master.customers, r);
-      if (sug.length === 1 && !customer) setCustomer({ id: sug[0]!.id, name: sug[0]!.name });
+      if (sug.length === 1 && !customer) {
+        setCustomer({ id: sug[0]!.id, name: sug[0]!.name });
+        setKidId("");
+      }
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "تعذر تحليل الرسالة");
     } finally {
@@ -657,6 +669,7 @@ function Accountant2Form({ master }: { master: MasterData }) {
         transactionId={done}
         onReset={() => {
           setCustomer(null);
+          setKidId("");
           setAmount("");
           setTransactionDate(cairoDateString());
           setSms("");
@@ -678,8 +691,8 @@ function Accountant2Form({ master }: { master: MasterData }) {
       toast.error("أدخل مبلغاً صحيحاً");
       return;
     }
-    if (!isValidTransactionDate(transactionDate)) {
-      toast.error("أدخل تاريخ العملية");
+    if (transactionDate && !isValidTransactionDate(transactionDate)) {
+      toast.error("أدخل تاريخ عملية صحيحاً");
       return;
     }
     if (!wallet) {
@@ -697,6 +710,7 @@ function Accountant2Form({ master }: { master: MasterData }) {
         data: {
           customerId: customer.id,
           customerName: customer.name,
+          kidName: master.kids.find((k) => k.id === kidId)?.name ?? "",
           amount: amt,
           transactionDate,
           smsText: sms.trim(),
@@ -714,13 +728,36 @@ function Accountant2Form({ master }: { master: MasterData }) {
 
   return (
     <div className="space-y-4">
-      <CustomerPicker customers={master.customers} value={customer} onChange={setCustomer} />
+      <CustomerPicker
+        customers={master.customers}
+        value={customer}
+        onChange={(c) => {
+          setCustomer(c);
+          setKidId("");
+        }}
+      />
 
       <div>
-        <label className={labelCls}>تاريخ العملية</label>
+        <label className={labelCls}>اسم الطفل (اختياري)</label>
+        <select
+          value={kidId}
+          onChange={(e) => setKidId(e.target.value)}
+          disabled={!customer}
+          className={inputCls + " disabled:opacity-50"}
+        >
+          <option value="">{customer ? "بدون تحديد طفل" : "اختر العميل أولاً"}</option>
+          {kids.map((k) => (
+            <option key={k.id} value={k.id}>
+              {k.name}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      <div>
+        <label className={labelCls}>تاريخ العملية (اختياري — اليوم افتراضياً)</label>
         <input
           type="date"
-          required
           value={transactionDate}
           onChange={(e) => setTransactionDate(e.target.value)}
           className={inputCls}
@@ -772,7 +809,10 @@ function Accountant2Form({ master }: { master: MasterData }) {
           ext={check}
           customers={master.customers}
           selectedCustomerId={customer?.id}
-          onPickCustomer={(c) => setCustomer({ id: c.id, name: c.name })}
+          onPickCustomer={(c) => {
+            setCustomer({ id: c.id, name: c.name });
+            setKidId("");
+          }}
           problems={mismatches.map((m) =>
             m.field === "amount"
               ? `المبلغ مختلف: الرسالة ${m.sms} والمُدخل ${m.entered}`

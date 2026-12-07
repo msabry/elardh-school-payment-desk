@@ -22,6 +22,11 @@ export function isValidTransactionDate(value: string): boolean {
   return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
 }
 
+/** Blank transaction dates mean the current Cairo date; a manual date wins. */
+export function resolveTransactionDate(value: string | undefined, now = new Date()): string {
+  return value?.trim() || cairoDateString(now);
+}
+
 /** Normalize a transaction date, falling back to a legacy record timestamp. */
 export function transactionDay(value: string): string {
   const trimmed = value.trim();
@@ -169,6 +174,26 @@ function normalizeName(name: string): string {
     .replace(/ى/g, "ي")
     .replace(/[\u064B-\u0652]/g, "")
     .replace(/\s+/g, " ");
+}
+
+/** Customer picker searches the customer, father and both InstaPay user names. */
+export function matchesCustomerQuery(
+  customer: {
+    name: string;
+    fatherName?: string;
+    instapayUser1?: string;
+    instapayUser2?: string;
+  },
+  query: string,
+): boolean {
+  const q = normalizeName(query);
+  if (!q) return true;
+  return [
+    customer.name,
+    customer.fatherName ?? "",
+    customer.instapayUser1 ?? "",
+    customer.instapayUser2 ?? "",
+  ].some((value) => normalizeName(value).includes(q));
 }
 
 /**

@@ -11,9 +11,11 @@ import {
   isUsableMasterRow,
   isValidTransactionDate,
   isValidWallet,
+  matchesCustomerQuery,
   normalizeEnrollments,
   normalizePhone,
   pickActiveEnrollment,
+  resolveTransactionDate,
   suggestCustomers,
   parseEnrollmentId,
   transactionDay,
@@ -43,6 +45,14 @@ describe("transaction and record dates", () => {
   it("rejects missing and impossible transaction dates", () => {
     expect(isValidTransactionDate("")).toBe(false);
     expect(isValidTransactionDate("2026-02-30")).toBe(false);
+  });
+  it("uses today's Cairo date when the optional transaction date is blank", () => {
+    const now = new Date("2026-12-07T22:30:00.000Z");
+    expect(resolveTransactionDate("", now)).toBe("2026-12-08");
+    expect(resolveTransactionDate(undefined, now)).toBe("2026-12-08");
+  });
+  it("keeps a manually entered transaction date", () => {
+    expect(resolveTransactionDate("2026-11-15", new Date("2026-12-07T12:00:00.000Z"))).toBe("2026-11-15");
   });
   it("derives an existing row's transaction date from its record timestamp in Cairo", () => {
     expect(transactionDay("2026-11-10T22:30:00.000Z")).toBe("2026-11-11");
@@ -169,6 +179,31 @@ describe("active enrollment = course whose Programs Status says Active", () => {
   });
   it("is null for a kid with no enrollment", () => {
     expect(pickActiveEnrollment(en, "99", active)).toBeNull();
+  });
+});
+
+describe("customer picker search", () => {
+  const customer = {
+    id: "C001",
+    name: "رضوى نبيل",
+    phone: "",
+    fatherName: "محمد رأفت",
+    instapayUser1: "Radwa Nabil",
+    instapayUser2: "MR InstaPay",
+  };
+
+  it("finds the customer by customer name", () => {
+    expect(matchesCustomerQuery(customer, "رضوى")).toBe(true);
+  });
+  it("finds the customer by father name", () => {
+    expect(matchesCustomerQuery(customer, "رأفت")).toBe(true);
+  });
+  it("finds the customer by either InstaPay user field", () => {
+    expect(matchesCustomerQuery(customer, "radwa")).toBe(true);
+    expect(matchesCustomerQuery(customer, "instapay")).toBe(true);
+  });
+  it("does not match unrelated text", () => {
+    expect(matchesCustomerQuery(customer, "غير موجود")).toBe(false);
   });
 });
 

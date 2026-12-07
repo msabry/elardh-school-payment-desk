@@ -132,8 +132,8 @@ function PaymentsPage() {
       toast.error("أدخل مبلغاً صحيحاً");
       return;
     }
-    if (!isValidTransactionDate(transactionDate)) {
-      toast.error("أدخل تاريخ العملية");
+    if (transactionDate && !isValidTransactionDate(transactionDate)) {
+      toast.error("أدخل تاريخ عملية صحيحاً");
       return;
     }
     if (!wallet) {
@@ -302,10 +302,9 @@ function PaymentsPage() {
             />
 
             <div>
-              <label className={labelCls}>تاريخ العملية</label>
+              <label className={labelCls}>تاريخ العملية (اختياري — اليوم افتراضياً)</label>
               <input
                 type="date"
-                required
                 value={transactionDate}
                 onChange={(e) => setTransactionDate(e.target.value)}
                 className={inputCls}

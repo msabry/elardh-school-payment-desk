@@ -7,7 +7,7 @@
 - [x] Full Arabic RTL translation of the UI (verified)
 - [x] Payments page (/payments) + home link
 - [x] Flip sheet role back to accountant2 (done 2026-10-31)
-- [x] Transactions column C = customer_supplier_id (customer id or supplier id) handled in app
+- [x] Transactions column D = customer_supplier_id (customer id or supplier id) handled in app
 - [x] Home page: buttons grouped in their own card, dashed separator, titled grey field panel (verified in phone screenshots)
 - [x] Enrollments: enrollment_id (kid_id_program_id) treated as primary key — required, deduped, parsed for kid/course (verified in preview as Accountant 1)
 - [x] Story 1+2: SMS reading fills amount/wallet/reference/sender + suggests customer (both forms)
@@ -15,4 +15,5 @@
 - [x] Story 4: child's current course = enrolled course whose Programs Status says Active; pre-selected on home + review (verified in preview as Accountant 1)
 - [x] Review: mark unconfirmed transactions "missing"; show/filter the new status (verified end-to-end)
 - [x] Supplier payments: SMS reading fills amount/wallet/reference, suggests supplier, and saves SMS/wallet (verified end-to-end)
-- [ ] Transactions: editable transaction_date (default today), automatic record_date timestamp, existing rows backfilled
+- [x] Transactions: optional editable transaction_date (blank defaults to today), automatic record_date timestamp, sheet headers completed and 58 existing rows backfilled (verified end-to-end)
+- [x] Optional Accountant 2 child selector; customer search by customer, father and both InstaPay user names (verified end-to-end)

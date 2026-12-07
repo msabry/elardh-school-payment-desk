@@ -6,6 +6,7 @@ import {
   isValidTransactionDate,
   isValidWallet,
   normalizeEnrollments,
+  resolveTransactionDate,
   transactionDay,
   type Enrollment,
 } from "./filters";
@@ -13,7 +14,14 @@ import {
 
 
 export type MasterData = {
-  customers: { id: string; name: string; phone: string }[];
+  customers: {
+    id: string;
+    name: string;
+    phone: string;
+    fatherName: string;
+    instapayUser1: string;
+    instapayUser2: string;
+  }[];
   kids: { id: string; customerId: string; name: string }[];
   programs: { id: string; name: string; status: string }[];
   enrollments: Enrollment[];
@@ -42,7 +50,7 @@ export const getMasterData = createServerFn({ method: "GET" })
   .handler(async (): Promise<MasterData> => {
     const gw = await import("./google-gateway");
     const [customers = [], kids = [], programs = [], enrollments = []] = await gw.batchGetValues([
-      "Customers!A2:C1000",
+      "Customers!A2:F1000",
       "Kids!A2:C1000",
       // Programs: A program_id, B program_name, C start_date, D end_date, E Status.
       // Only Status decides whether a course is the child's current one.
@@ -54,7 +62,14 @@ export const getMasterData = createServerFn({ method: "GET" })
     return {
       customers: customers
         .filter((r) => isUsableMasterRow(r, 1))
-        .map((r) => ({ id: r[0]!, name: r[1]!, phone: r[2] ?? "" })),
+        .map((r) => ({
+          id: r[0]!,
+          name: r[1]!,
+          phone: r[2] ?? "",
+          fatherName: r[3] ?? "",
+          instapayUser1: r[4] ?? "",
+          instapayUser2: r[5] ?? "",
+        })),
       kids: kids
         .filter((r) => isUsableMasterRow(r, 2))
         .map((r) => ({ id: r[0]!, customerId: r[1] ?? "", name: r[2]! })),
@@ -84,8 +99,8 @@ export const submitCollection = createServerFn({ method: "POST" })
   .inputValidator((input: SubmitInput) => {
     if (!input.customerId || !input.customerName) throw new Error("Customer is required");
     if (!input.amount || input.amount <= 0) throw new Error("Amount must be greater than zero");
-    if (!isValidTransactionDate(input.transactionDate)) {
-      throw new Error("A valid transaction date is required");
+    if (input.transactionDate && !isValidTransactionDate(input.transactionDate)) {
+      throw new Error("Transaction date must be a valid calendar date");
     }
     if (!isValidWallet(input.wallet)) {
       throw new Error("Wallet is required");
@@ -113,6 +128,7 @@ export const submitCollection = createServerFn({ method: "POST" })
       .slice(2, 6)
       .toUpperCase()}`;
     const recordDate = new Date().toISOString();
+    const transactionDate = resolveTransactionDate(data.transactionDate);
     const recordedBy = (context.claims.email as string | undefined) ?? context.userId;
 
     // B = automatic record_date, C = user-editable transaction_date,
@@ -120,7 +136,7 @@ export const submitCollection = createServerFn({ method: "POST" })
     await gw.appendRow("Transactions!A1:P1", [
       transactionId,
       recordDate,
-      data.transactionDate,
+      transactionDate,
       data.customerId,
       data.customerName,
       data.kidName ?? "",
@@ -136,7 +152,7 @@ export const submitCollection = createServerFn({ method: "POST" })
       "",
     ]);
 
-    return { transactionId, recordDate, transactionDate: data.transactionDate, receiptFileId };
+    return { transactionId, recordDate, transactionDate, receiptFileId };
   });
 
 export type ReviewTransaction = {
@@ -276,8 +292,8 @@ export const submitPayment = createServerFn({ method: "POST" })
     if (!input.supplierId || !input.supplierName) throw new Error("Supplier is required");
     if (!input.expenseItem?.trim()) throw new Error("Expense item is required");
     if (!input.amount || input.amount <= 0) throw new Error("Amount must be greater than zero");
-    if (!isValidTransactionDate(input.transactionDate)) {
-      throw new Error("A valid transaction date is required");
+    if (input.transactionDate && !isValidTransactionDate(input.transactionDate)) {
+      throw new Error("Transaction date must be a valid calendar date");
     }
     if (!isValidWallet(input.wallet)) {
       throw new Error("Wallet is required");
@@ -305,6 +321,7 @@ export const submitPayment = createServerFn({ method: "POST" })
       .slice(2, 6)
       .toUpperCase()}`;
     const recordDate = new Date().toISOString();
+    const transactionDate = resolveTransactionDate(data.transactionDate);
     const recordedBy = (context.claims.email as string | undefined) ?? context.userId;
 
     // Supplier payments live in the Transactions tab as negative amounts.
@@ -313,7 +330,7 @@ export const submitPayment = createServerFn({ method: "POST" })
     await gw.appendRow("Transactions!A1:P1", [
       paymentId,
       recordDate,
-      data.transactionDate,
+      transactionDate,
       data.supplierId,
       data.supplierName,
       "",
@@ -329,7 +346,7 @@ export const submitPayment = createServerFn({ method: "POST" })
       "",
     ]);
 
-    return { paymentId, recordDate, transactionDate: data.transactionDate, receiptFileId };
+    return { paymentId, recordDate, transactionDate, receiptFileId };
   });
 
 export const analyzeSms = createServerFn({ method: "POST" })
