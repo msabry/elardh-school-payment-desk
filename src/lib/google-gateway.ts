@@ -45,12 +45,17 @@ export async function batchGetValues(ranges: string[]): Promise<string[][][]> {
 }
 
 export async function appendRow(range: string, row: (string | number)[]): Promise<void> {
+  return appendRows(range, [row]);
+}
+
+/** One request saves every allocation together, avoiding partially saved splits. */
+export async function appendRows(range: string, rows: (string | number)[][]): Promise<void> {
   const res = await fetch(
     `${SHEETS_BASE}/spreadsheets/${SPREADSHEET_ID}/values/${range}:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS`,
     {
       method: "POST",
       headers: { ...headers(process.env["GOOGLE_SHEETS_API_KEY"]), "Content-Type": "application/json" },
-      body: JSON.stringify({ values: [row] }),
+      body: JSON.stringify({ values: rows }),
     },
   );
   await parseOrThrow(res, "Save transaction");

@@ -25,6 +25,7 @@ import {
 } from "@/lib/collections.functions";
 
 import { TxFiltersBar } from "@/components/tx-filters";
+import { SplitPaymentLabel } from "@/components/split-payment-label";
 import { Button } from "@/components/ui/button";
 import { activeProgramIds, applyFilters, emptyFilters, isSupplierPayment, pickActiveEnrollment, transactionDay, type TxFilters } from "@/lib/filters";
 
@@ -268,6 +269,7 @@ function ReviewPage() {
                   </p>
                 </div>
 
+                <SplitPaymentLabel {...t} />
                 <dl className="mt-3 space-y-1.5 text-xs">
                   {!load.isAcc1 && !isPayment(t) && t.kidName && (
                     <Row label="الطفل" value={t.kidName} />

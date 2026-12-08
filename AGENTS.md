@@ -10,3 +10,4 @@
 <!-- LOVABLE:END -->
 - AI SMS parsing lives server-only in src/lib/sms-ai.server.ts (Lovable AI Gateway, Responses API, structured output); pure filter/mismatch logic in src/lib/filters.ts so it is unit-tested.
 - Validate mistake-status eligibility with the shared pure rule in filters.ts and check the caller's Accountants-sheet role server-side before writing; hiding the action alone does not enforce permissions.
+- Split collections use pure cent-based allocation rules in split-payments.ts, server-verified Accountant 2 role and customer-child membership, and one multi-row Sheets append; Q:S store split flag, shared payment ID and original total so allocations remain distinguishable without double-counting revenue.

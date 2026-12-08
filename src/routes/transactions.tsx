@@ -5,6 +5,7 @@ import { ArrowRight, ListChecks, Loader2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { getAllTransactions, type TransactionRow } from "@/lib/collections.functions";
 import { TxFiltersBar } from "@/components/tx-filters";
+import { SplitPaymentLabel } from "@/components/split-payment-label";
 import { applyFilters, emptyFilters, isSupplierPayment, transactionDay, type TxFilters } from "@/lib/filters";
 
 export const Route = createFileRoute("/transactions")({
@@ -92,6 +93,7 @@ function TransactionsPage() {
                     {formatDate(t.transactionDate)} · {WALLET_LABELS[t.wallet] ?? "—"} ·{" "}
                     {t.status === "confirmed" ? "مؤكد" : t.status === "missing" ? "مفقود" : t.status === "has a mistake" ? "به خطأ" : "في انتظار المراجعة"}
                   </p>
+                  <SplitPaymentLabel {...t} />
                   {(t.kidName || t.programName) && (
                     <p className="mt-1 text-xs">
                       {isSupplierPayment(t.transactionType)

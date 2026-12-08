@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { splitError, type ChildShare } from "./split-payments";
 import {
   canMarkMissing,
   canMarkMistake,
@@ -86,6 +87,7 @@ type SubmitInput = {
   customerId: string;
   customerName: string;
   kidName?: string;
+  allocations?: ChildShare[];
   programName?: string;
   amount: number;
   transactionDate: string;
@@ -106,6 +108,10 @@ export const submitCollection = createServerFn({ method: "POST" })
     if (!isValidWallet(input.wallet)) {
       throw new Error("Wallet is required");
     }
+    if (input.allocations) {
+      const error = splitError(input.amount, input.allocations);
+      if (error) throw new Error(error);
+    }
     if (input.receipt && input.receipt.dataBase64.length > 7_000_000) {
       throw new Error("Receipt file is too large (max ~5 MB)");
     }
@@ -113,6 +119,19 @@ export const submitCollection = createServerFn({ method: "POST" })
   })
   .handler(async ({ data, context }) => {
     const gw = await import("./google-gateway");
+
+    let allocations: { kidName: string; amount: number }[] = [];
+    if (data.allocations) {
+      const [accountants = [], kids = []] = await gw.batchGetValues(["Accountants!A2:C100", "Kids!A2:C1000"]);
+      const email = (context.claims.email as string | undefined)?.trim().toLowerCase() ?? "";
+      const role = accountants.find((r) => (r[0] ?? "").trim().toLowerCase() === email)?.[2]?.trim().toLowerCase();
+      if (role !== "accountant2") throw new Error("تقسيم التحصيل متاح للمحاسب الثاني فقط");
+      allocations = data.allocations.map((share) => {
+        const kid = kids.find((r) => r[0] === share.kidId && r[1] === data.customerId && r[2]?.trim());
+        if (!kid) throw new Error("الطفل لا يتبع العميل المختار");
+        return { kidName: kid[2] ?? "", amount: share.amount };
+      });
+    }
 
     let receiptFileId = "";
     if (data.receipt) {
@@ -134,15 +153,19 @@ export const submitCollection = createServerFn({ method: "POST" })
 
     // B = automatic record_date, C = user-editable transaction_date,
     // D = customer_supplier_id, M = wallet, N = status, O = type, P = notes.
-    await gw.appendRow("Transactions!A1:P1", [
-      transactionId,
+    const isSplit = allocations.length > 1;
+    const portions = isSplit ? allocations : [{ kidName: data.kidName ?? "", amount: data.amount }];
+    const transactionIds = portions.map((_, i) => isSplit ? `${transactionId}-${i + 1}` : transactionId);
+    // Q split flag, R shared payment id, S original transfer total (not summed as revenue).
+    await gw.appendRows("Transactions!A1:S1", portions.map((portion, i) => [
+      transactionIds[i] ?? transactionId,
       recordDate,
       transactionDate,
       data.customerId,
       data.customerName,
-      data.kidName ?? "",
+      portion.kidName,
       data.programName ?? "",
-      data.amount,
+      portion.amount,
       data.transferReference ?? "",
       data.smsText ?? "",
       receiptFileId,
@@ -151,12 +174,18 @@ export const submitCollection = createServerFn({ method: "POST" })
       "pending",
       "customer collection",
       "",
-    ]);
+      isSplit ? "splitted" : "",
+      isSplit ? transactionId : "",
+      isSplit ? data.amount : "",
+    ]));
 
-    return { transactionId, recordDate, transactionDate, receiptFileId };
+    return { transactionId, transactionIds, recordDate, transactionDate, receiptFileId };
   });
 
 export type ReviewTransaction = {
+  splitFlag: string;
+  paymentGroupId: string;
+  paymentTotal: string;
   transactionId: string;
   recordDate: string;
   transactionDate: string;
@@ -184,7 +213,7 @@ export const getTransactionsForReview = createServerFn({ method: "GET" })
     // D customer_supplier_id, E customer_name, F kid_name, G program_name,
     // H amount, I transfer_reference, J sms_text, K receipt_file_id,
     // L recorded_by, M wallet, N status, O transaction_type, P notes.
-    const rows = await gw.getValues("Transactions!A2:P1000");
+    const rows = await gw.getValues("Transactions!A2:S1000");
     return rows
       .filter((r) => r[0] && (r[11] ?? "").trim().toLowerCase() !== myEmail)
       .map((r) => ({
@@ -204,6 +233,9 @@ export const getTransactionsForReview = createServerFn({ method: "GET" })
         receiptFileId: r[10] ?? "",
         recordedBy: r[11] ?? "",
         transactionType: (r[14] ?? "").trim().toLowerCase(),
+        splitFlag: r[16] ?? "",
+        paymentGroupId: r[17] ?? "",
+        paymentTotal: r[18] ?? "",
       }));
   });
 
@@ -420,6 +452,9 @@ export const analyzeScreenshot = createServerFn({ method: "POST" })
   });
 
 export type TransactionRow = {
+  splitFlag: string;
+  paymentGroupId: string;
+  paymentTotal: string;
   transactionId: string;
   recordDate: string;
   transactionDate: string;
@@ -439,7 +474,7 @@ export const getAllTransactions = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async (): Promise<TransactionRow[]> => {
     const gw = await import("./google-gateway");
-    const rows = await gw.getValues("Transactions!A2:P1000");
+    const rows = await gw.getValues("Transactions!A2:S1000");
     return rows
       .filter((r) => r[0])
       .map((r) => ({
@@ -456,6 +491,9 @@ export const getAllTransactions = createServerFn({ method: "GET" })
         recordedBy: r[11] ?? "",
         notes: r[15] ?? "",
         transactionType: (r[14] ?? "").trim().toLowerCase(),
+        splitFlag: r[16] ?? "",
+        paymentGroupId: r[17] ?? "",
+        paymentTotal: r[18] ?? "",
       }))
       .reverse();
   });

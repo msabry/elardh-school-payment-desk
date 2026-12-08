@@ -1,9 +1,12 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
+import { Button } from "@/components/ui/button";
+import { equalShares, splitError } from "@/lib/split-payments";
 import { activeProgramIds, cairoDateString, findMismatches, isValidTransactionDate, matchesCustomerQuery, pickActiveEnrollment } from "@/lib/filters";
 import { SmartReadResult, customerSuggestions, type Extraction } from "@/components/smart-read";
 import { toast } from "sonner";
-import { BadgeCheck, Banknote, ListChecks, Loader2, LogOut, Paperclip, Search, Wallet } from "lucide-react";
+import { BadgeCheck, Banknote, ListChecks, Loader2, LogOut, Paperclip, Search, Wallet, Plus, Trash2 } from "lucide-react";
 
 import { supabase } from "@/integrations/supabase/client";
 import { lovable } from "@/integrations/lovable";
@@ -629,6 +632,15 @@ function Accountant2Form({ master }: { master: MasterData }) {
     [master, customer],
   );
   const [amount, setAmount] = useState("");
+  const [splitting, setSplitting] = useState(false);
+  const [shares, setShares] = useState<{ kidId: string; amount: string }[]>([]);
+  const saveCollection = useServerFn(submitCollection);
+  function resetSplit() { setSplitting(false); setShares([]); }
+  function redistribute(total: string, rows = shares) {
+    const amounts = equalShares(Number(total) || 0, rows.length);
+    setShares(rows.map((row, i) => ({ ...row, amount: String(amounts[i] ?? 0) })));
+  }
+  const allocationError = splitting ? splitError(Number(amount), shares.map((s) => ({ kidId: s.kidId, amount: Number(s.amount) }))) : null;
   const [transactionDate, setTransactionDate] = useState(() => cairoDateString());
   const [sms, setSms] = useState("");
   const [wallet, setWallet] = useState("");
@@ -649,12 +661,13 @@ function Accountant2Form({ master }: { master: MasterData }) {
     try {
       const r = await analyzeSms({ data: { smsText: sms } });
       setCheck(r);
-      if (!amount && r.amount != null) setAmount(String(r.amount));
+      if (!amount && r.amount != null) { setAmount(String(r.amount)); if (splitting) redistribute(String(r.amount)); }
       if (!wallet && r.wallet) setWallet(r.wallet);
       const sug = customerSuggestions(master.customers, r);
       if (sug.length === 1 && !customer) {
         setCustomer({ id: sug[0]!.id, name: sug[0]!.name });
         setKidId("");
+          resetSplit();
       }
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "تعذر تحليل الرسالة");
@@ -670,6 +683,7 @@ function Accountant2Form({ master }: { master: MasterData }) {
         onReset={() => {
           setCustomer(null);
           setKidId("");
+          resetSplit();
           setAmount("");
           setTransactionDate(cairoDateString());
           setSms("");
@@ -704,9 +718,10 @@ function Accountant2Form({ master }: { master: MasterData }) {
       return;
     }
 
+    if (allocationError) { toast.error(allocationError); return; }
     setBusy(true);
     try {
-      const result = await submitCollection({
+      const result = await saveCollection({
         data: {
           customerId: customer.id,
           customerName: customer.name,
@@ -715,6 +730,8 @@ function Accountant2Form({ master }: { master: MasterData }) {
           transactionDate,
           smsText: sms.trim(),
           wallet,
+          ...(check?.transferReference ? { transferReference: check.transferReference } : {}),
+          ...(splitting ? { allocations: shares.map((s) => ({ kidId: s.kidId, amount: Number(s.amount) })) } : {}),
         },
       });
       setDone(result.transactionId);
@@ -734,10 +751,21 @@ function Accountant2Form({ master }: { master: MasterData }) {
         onChange={(c) => {
           setCustomer(c);
           setKidId("");
+          resetSplit();
         }}
       />
 
-      <div>
+      {kids.length >= 2 && (
+        <label className="flex items-center gap-2 text-sm font-medium">
+          <input type="checkbox" checked={splitting} onChange={(e) => {
+            setSplitting(e.target.checked);
+            if (e.target.checked) redistribute(amount, [{ kidId: kidId || kids[0]?.id || "", amount: "" }, { kidId: kids.find((k) => k.id !== (kidId || kids[0]?.id))?.id || "", amount: "" }]);
+            else setShares([]);
+          }} />
+          تقسيم المبلغ بين الأطفال
+        </label>
+      )}
+      {!splitting && <div>
         <label className={labelCls}>اسم الطفل (اختياري)</label>
         <select
           value={kidId}
@@ -752,7 +780,7 @@ function Accountant2Form({ master }: { master: MasterData }) {
             </option>
           ))}
         </select>
-      </div>
+      </div>}
 
       <div>
         <label className={labelCls}>تاريخ العملية (اختياري — اليوم افتراضياً)</label>
@@ -772,11 +800,31 @@ function Accountant2Form({ master }: { master: MasterData }) {
           min="0"
           step="0.01"
           value={amount}
-          onChange={(e) => setAmount(e.target.value)}
+          onChange={(e) => { setAmount(e.target.value); if (splitting) redistribute(e.target.value); }}
           placeholder="0.00"
           className={inputCls}
         />
       </div>
+
+      {splitting && <div className="space-y-3 border-y border-border py-3">
+        {shares.map((share, i) => (
+          <div key={i} className="space-y-2">
+            <div className="flex items-center justify-between">
+              <label className={labelCls} htmlFor={`share-kid-${i}`}>الطفل {i + 1}</label>
+              {shares.length > 2 && <Button type="button" variant="ghost" size="icon" title="حذف الطفل" aria-label={`حذف الطفل ${i + 1}`} onClick={() => redistribute(amount, shares.filter((_, index) => index !== i))}><Trash2 className="h-4 w-4" /></Button>}
+            </div>
+            <select id={`share-kid-${i}`} value={share.kidId} className={inputCls} onChange={(e) => setShares(shares.map((s, index) => index === i ? { ...s, kidId: e.target.value } : s))}>
+              <option value="">اختر الطفل…</option>
+              {kids.map((kid) => <option key={kid.id} value={kid.id} disabled={shares.some((s, index) => index !== i && s.kidId === kid.id)}>{kid.name}</option>)}
+            </select>
+            <label className={labelCls} htmlFor={`share-amount-${i}`}>حصة الطفل {i + 1} (ج.م)</label>
+            <input id={`share-amount-${i}`} type="number" inputMode="decimal" min="0.01" step="0.01" value={share.amount} className={inputCls} onChange={(e) => setShares(shares.map((s, index) => index === i ? { ...s, amount: e.target.value } : s))} />
+          </div>
+        ))}
+        <Button type="button" variant="outline" className="w-full" disabled={shares.length >= kids.length} onClick={() => redistribute(amount, [...shares, { kidId: kids.find((k) => !shares.some((s) => s.kidId === k.id))?.id || "", amount: "" }])}><Plus className="h-4 w-4" />إضافة طفل</Button>
+        <p className="text-sm font-medium">مجموع الحصص: {shares.reduce((sum, s) => sum + (Number(s.amount) || 0), 0).toLocaleString("ar-EG")} ج.م</p>
+        {allocationError && <p role="alert" className="text-xs text-destructive">{allocationError}</p>}
+      </div>}
 
       <WalletPicker value={wallet} onChange={setWallet} />
 
@@ -812,6 +860,7 @@ function Accountant2Form({ master }: { master: MasterData }) {
           onPickCustomer={(c) => {
             setCustomer({ id: c.id, name: c.name });
             setKidId("");
+          resetSplit();
           }}
           problems={mismatches.map((m) =>
             m.field === "amount"
