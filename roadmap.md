@@ -17,4 +17,4 @@
 - [x] Supplier payments: SMS reading fills amount/wallet/reference, suggests supplier, and saves SMS/wallet (verified end-to-end)
 - [x] Transactions: optional editable transaction_date (blank defaults to today), automatic record_date timestamp, sheet headers completed and 58 existing rows backfilled (verified end-to-end)
 - [x] Optional Accountant 2 child selector; customer search by customer, father and both InstaPay user names (verified end-to-end)
-- [ ] Accountant 2 multi-child split: two equal shares by default, add/remove children, validate total, linked and flagged sheet rows, review labels, tests and live verification
+- [x] Accountant 2 multi-child split: two equal shares by default, add/remove children, validate total, linked and flagged sheet rows, review labels; 54 tests pass and live three-child save/readback verified as Accountant 2 and Accountant 1
