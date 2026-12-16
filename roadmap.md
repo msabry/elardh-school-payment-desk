@@ -1,5 +1,8 @@
 # Roadmap
 
+- [x] Android picture sharing: manifest/icons, bounded no-store incoming share, both collection forms receive attachments; browser POST/preview/removal/sign-in checks passed
+- [ ] Android system Share menu: awaits publishing, reinstalling from Chrome on the user's phone, and a real bank-app picture share
+
 - [x] Build fee collections app (done earlier)
 - [x] Show Accountant 1 view (verified)
 - [x] Transactions tab status column added; existing rows backfilled pending

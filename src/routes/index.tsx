@@ -2,11 +2,13 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { Button } from "@/components/ui/button";
+import { ReceiptAttachment } from "@/components/receipt-attachment";
+import { receiptPayload, takeSharedReceipt } from "@/lib/shared-receipt";
 import { equalShares, splitError } from "@/lib/split-payments";
 import { activeProgramIds, cairoDateString, findMismatches, isValidTransactionDate, matchesCustomerQuery, pickActiveEnrollment } from "@/lib/filters";
 import { SmartReadResult, customerSuggestions, type Extraction } from "@/components/smart-read";
 import { toast } from "sonner";
-import { BadgeCheck, Banknote, ListChecks, Loader2, LogOut, Paperclip, Search, Wallet, Plus, Trash2 } from "lucide-react";
+import { BadgeCheck, Banknote, ListChecks, Loader2, LogOut, Search, Wallet, Plus, Trash2 } from "lucide-react";
 
 import { supabase } from "@/integrations/supabase/client";
 import { lovable } from "@/integrations/lovable";
@@ -51,6 +53,12 @@ function Index() {
   const [master, setMaster] = useState<MasterData | null>(null);
   const [pendingCount, setPendingCount] = useState<number | null>(null);
   const [signingIn, setSigningIn] = useState(false);
+  const [sharedReceipt, setSharedReceipt] = useState<File | null>(null);
+
+  useEffect(() => {
+    const receipt = takeSharedReceipt();
+    if (receipt) setSharedReceipt(receipt);
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -100,11 +108,17 @@ function Index() {
     await supabase.auth.signOut();
     setRole({ state: "signedOut" });
     setMaster(null);
+    setSharedReceipt(null);
   }
 
   return (
     <div dir="rtl" className="min-h-screen bg-background">
       <div className="mx-auto flex min-h-screen w-full max-w-md flex-col px-4 pb-10">
+        {sharedReceipt && role.state !== "ready" && (
+          <p role="status" className="mt-4 rounded-xl border border-border bg-muted p-3 text-sm text-foreground">
+            تم استلام الصورة. سجّل الدخول لإرفاقها بالتحصيل. إذا انتقلت إلى صفحة تسجيل دخول أخرى، شارك الصورة مرة أخرى بعد الدخول.
+          </p>
+        )}
         <header className="flex items-center justify-between py-5">
           <div className="flex items-center gap-2">
             <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary text-primary-foreground">
@@ -216,9 +230,9 @@ function Index() {
               </h2>
               <div className="p-4">
                 {role.role === "accountant2" ? (
-                  <Accountant2Form master={master} />
+                  <Accountant2Form master={master} sharedReceipt={sharedReceipt} />
                 ) : (
-                  <Accountant1Form master={master} />
+                  <Accountant1Form master={master} sharedReceipt={sharedReceipt} />
                 )}
               </div>
             </section>
@@ -334,7 +348,7 @@ function SuccessBanner({ transactionId, onReset }: { transactionId: string; onRe
   );
 }
 
-function Accountant1Form({ master }: { master: MasterData }) {
+function Accountant1Form({ master, sharedReceipt }: { master: MasterData; sharedReceipt: File | null }) {
   const [customer, setCustomer] = useState<{ id: string; name: string } | null>(null);
   const [kidId, setKidId] = useState("");
   const [programId, setProgramId] = useState("");
@@ -368,7 +382,7 @@ function Accountant1Form({ master }: { master: MasterData }) {
       setReading(false);
     }
   }
-  const [receipt, setReceipt] = useState<File | null>(null);
+  const [receipt, setReceipt] = useState<File | null>(sharedReceipt);
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<string | null>(null);
 
@@ -598,19 +612,7 @@ function Accountant1Form({ master }: { master: MasterData }) {
         />
       </div>
 
-      <div>
-        <label className={labelCls}>الإيصال (اختياري)</label>
-        <label className="flex cursor-pointer items-center gap-2 rounded-xl border border-dashed border-input bg-background px-3 py-3 text-sm text-muted-foreground">
-          <Paperclip className="h-4 w-4" />
-          {receipt ? receipt.name : "أرفق إيصال التحويل…"}
-          <input
-            type="file"
-            accept="image/*,application/pdf"
-            className="hidden"
-            onChange={(e) => setReceipt(e.target.files?.[0] ?? null)}
-          />
-        </label>
-      </div>
+      <ReceiptAttachment file={receipt} onChange={setReceipt} />
 
       <button
         onClick={submit}
@@ -624,7 +626,8 @@ function Accountant1Form({ master }: { master: MasterData }) {
   );
 }
 
-function Accountant2Form({ master }: { master: MasterData }) {
+function Accountant2Form({ master, sharedReceipt }: { master: MasterData; sharedReceipt: File | null }) {
+  const [receipt, setReceipt] = useState<File | null>(sharedReceipt);
   const [customer, setCustomer] = useState<{ id: string; name: string } | null>(null);
   const [kidId, setKidId] = useState("");
   const kids = useMemo(
@@ -690,6 +693,7 @@ function Accountant2Form({ master }: { master: MasterData }) {
           setWallet("");
           setCheck(null);
           setDone(null);
+          setReceipt(null);
         }}
       />
     );
@@ -721,6 +725,7 @@ function Accountant2Form({ master }: { master: MasterData }) {
     if (allocationError) { toast.error(allocationError); return; }
     setBusy(true);
     try {
+      const attachment = receipt ? await receiptPayload(receipt) : null;
       const result = await saveCollection({
         data: {
           customerId: customer.id,
@@ -732,6 +737,7 @@ function Accountant2Form({ master }: { master: MasterData }) {
           wallet,
           ...(check?.transferReference ? { transferReference: check.transferReference } : {}),
           ...(splitting ? { allocations: shares.map((s) => ({ kidId: s.kidId, amount: Number(s.amount) })) } : {}),
+          ...(attachment ? { receipt: attachment } : {}),
         },
       });
       setDone(result.transactionId);
@@ -869,6 +875,8 @@ function Accountant2Form({ master }: { master: MasterData }) {
           )}
         />
       )}
+
+      <ReceiptAttachment file={receipt} onChange={setReceipt} />
 
       <button
         onClick={submit}

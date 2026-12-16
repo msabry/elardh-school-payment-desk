@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as PaymentsRouteImport } from './routes/payments'
 import { Route as ReviewRouteImport } from './routes/review'
 import { Route as TransactionsRouteImport } from './routes/transactions'
+import { Route as ApiPublicShareReceiptRouteImport } from './routes/api/public/share-receipt'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -34,18 +35,25 @@ const TransactionsRoute = TransactionsRouteImport.update({
   path: '/transactions',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicShareReceiptRoute = ApiPublicShareReceiptRouteImport.update({
+  id: '/api/public/share-receipt',
+  path: '/api/public/share-receipt',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/payments': typeof PaymentsRoute
   '/review': typeof ReviewRoute
   '/transactions': typeof TransactionsRoute
+  '/api/public/share-receipt': typeof ApiPublicShareReceiptRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/payments': typeof PaymentsRoute
   '/review': typeof ReviewRoute
   '/transactions': typeof TransactionsRoute
+  '/api/public/share-receipt': typeof ApiPublicShareReceiptRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -53,13 +61,30 @@ export interface FileRoutesById {
   '/payments': typeof PaymentsRoute
   '/review': typeof ReviewRoute
   '/transactions': typeof TransactionsRoute
+  '/api/public/share-receipt': typeof ApiPublicShareReceiptRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/payments' | '/review' | '/transactions'
+  fullPaths:
+    | '/'
+    | '/payments'
+    | '/review'
+    | '/transactions'
+    | '/api/public/share-receipt'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/payments' | '/review' | '/transactions'
-  id: '__root__' | '/' | '/payments' | '/review' | '/transactions'
+  to:
+    | '/'
+    | '/payments'
+    | '/review'
+    | '/transactions'
+    | '/api/public/share-receipt'
+  id:
+    | '__root__'
+    | '/'
+    | '/payments'
+    | '/review'
+    | '/transactions'
+    | '/api/public/share-receipt'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -67,6 +92,7 @@ export interface RootRouteChildren {
   PaymentsRoute: typeof PaymentsRoute
   ReviewRoute: typeof ReviewRoute
   TransactionsRoute: typeof TransactionsRoute
+  ApiPublicShareReceiptRoute: typeof ApiPublicShareReceiptRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -99,6 +125,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TransactionsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/share-receipt': {
+      id: '/api/public/share-receipt'
+      path: '/api/public/share-receipt'
+      fullPath: '/api/public/share-receipt'
+      preLoaderRoute: typeof ApiPublicShareReceiptRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -107,6 +140,7 @@ const rootRouteChildren: RootRouteChildren = {
   PaymentsRoute: PaymentsRoute,
   ReviewRoute: ReviewRoute,
   TransactionsRoute: TransactionsRoute,
+  ApiPublicShareReceiptRoute: ApiPublicShareReceiptRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
