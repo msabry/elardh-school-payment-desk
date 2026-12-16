@@ -41,3 +41,10 @@ it("uploads a split collection attachment once and links it to every child share
   const rows = gw.appendRows.mock.calls[0]?.[1] as (string | number)[][];
   expect(rows.map((row) => row[10])).toEqual(["receipt-file-id", "receipt-file-id", "receipt-file-id"]);
 });
+it("saves a receipt-only collection without requiring pasted SMS", async () => {
+  gw.uploadReceipt.mockResolvedValue("receipt-only-id");
+  await submitCollection({ data: { ...data, smsText: "", transferReference: "TESTREF123", receipt: { name: "bank.png", mimeType: "image/png", dataBase64: "AQID" } } });
+  const rows = gw.appendRows.mock.calls[0]?.[1] as (string | number)[][];
+  expect(rows).toHaveLength(3);
+  expect(rows.map((row) => [row[8], row[9], row[10]])).toEqual(Array(3).fill(["TESTREF123", "", "receipt-only-id"]));
+});

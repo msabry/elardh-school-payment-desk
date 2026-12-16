@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { Button } from "@/components/ui/button";
-import { ReceiptAttachment } from "@/components/receipt-attachment";
+import { AutomaticReceipt } from "@/components/automatic-receipt";
 import { receiptPayload, takeSharedReceipt } from "@/lib/shared-receipt";
 import { equalShares, splitError } from "@/lib/split-payments";
 import { activeProgramIds, cairoDateString, findMismatches, isValidTransactionDate, matchesCustomerQuery, pickActiveEnrollment } from "@/lib/filters";
@@ -383,6 +383,7 @@ function Accountant1Form({ master, sharedReceipt }: { master: MasterData; shared
     }
   }
   const [receipt, setReceipt] = useState<File | null>(sharedReceipt);
+  const [scanningReceipt, setScanningReceipt] = useState(false);
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<string | null>(null);
 
@@ -612,11 +613,21 @@ function Accountant1Form({ master, sharedReceipt }: { master: MasterData; shared
         />
       </div>
 
-      <ReceiptAttachment file={receipt} onChange={setReceipt} />
+      <AutomaticReceipt file={receipt} onChange={setReceipt} onBusy={setScanningReceipt} onExtract={(r) => {
+        setExt(r);
+        if (r.amount != null) setAmount(String(r.amount));
+        if (r.wallet) setWallet(r.wallet);
+        if (r.transferReference) setReference(r.transferReference);
+        const suggestions = customerSuggestions(master.customers, r);
+        if (suggestions.length === 1 && !customer) {
+          setCustomer({ id: suggestions[0]!.id, name: suggestions[0]!.name });
+          setKidId("");
+        }
+      }} />
 
       <button
         onClick={submit}
-        disabled={busy}
+        disabled={busy || scanningReceipt}
         className="flex w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 py-3.5 text-sm font-semibold text-primary-foreground disabled:opacity-60"
       >
         {busy && <Loader2 className="h-4 w-4 animate-spin" />}
@@ -628,6 +639,8 @@ function Accountant1Form({ master, sharedReceipt }: { master: MasterData; shared
 
 function Accountant2Form({ master, sharedReceipt }: { master: MasterData; sharedReceipt: File | null }) {
   const [receipt, setReceipt] = useState<File | null>(sharedReceipt);
+  const [scanningReceipt, setScanningReceipt] = useState(false);
+  const [reference, setReference] = useState("");
   const [customer, setCustomer] = useState<{ id: string; name: string } | null>(null);
   const [kidId, setKidId] = useState("");
   const kids = useMemo(
@@ -694,6 +707,7 @@ function Accountant2Form({ master, sharedReceipt }: { master: MasterData; shared
           setCheck(null);
           setDone(null);
           setReceipt(null);
+          setReference("");
         }}
       />
     );
@@ -717,8 +731,8 @@ function Accountant2Form({ master, sharedReceipt }: { master: MasterData; shared
       toast.error("اختر المحفظة");
       return;
     }
-    if (!sms.trim()) {
-      toast.error("الصق نص رسالة التأكيد");
+    if (!sms.trim() && !receipt) {
+      toast.error("الصق نص رسالة التأكيد أو أرفق إيصال التحويل");
       return;
     }
 
@@ -735,7 +749,7 @@ function Accountant2Form({ master, sharedReceipt }: { master: MasterData; shared
           transactionDate,
           smsText: sms.trim(),
           wallet,
-          ...(check?.transferReference ? { transferReference: check.transferReference } : {}),
+          ...(reference || check?.transferReference ? { transferReference: reference || check?.transferReference || "" } : {}),
           ...(splitting ? { allocations: shares.map((s) => ({ kidId: s.kidId, amount: Number(s.amount) })) } : {}),
           ...(attachment ? { receipt: attachment } : {}),
         },
@@ -876,11 +890,25 @@ function Accountant2Form({ master, sharedReceipt }: { master: MasterData; shared
         />
       )}
 
-      <ReceiptAttachment file={receipt} onChange={setReceipt} />
+      <div>
+        <label className={labelCls}>مرجع التحويل (اختياري)</label>
+        <input value={reference} onChange={(e) => setReference(e.target.value)} placeholder="مرجع التحويل المقروء من الإيصال" className={inputCls} />
+      </div>
+      <AutomaticReceipt file={receipt} onChange={setReceipt} onBusy={setScanningReceipt} onExtract={(r) => {
+        setCheck(r);
+        if (r.amount != null) { setAmount(String(r.amount)); if (splitting) redistribute(String(r.amount)); }
+        if (r.wallet) setWallet(r.wallet);
+        if (r.transferReference) setReference(r.transferReference);
+        const suggestions = customerSuggestions(master.customers, r);
+        if (suggestions.length === 1 && !customer) {
+          setCustomer({ id: suggestions[0]!.id, name: suggestions[0]!.name });
+          setKidId(""); resetSplit();
+        }
+      }} />
 
       <button
         onClick={submit}
-        disabled={busy}
+        disabled={busy || scanningReceipt}
         className="flex w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 py-3.5 text-sm font-semibold text-primary-foreground disabled:opacity-60"
       >
         {busy && <Loader2 className="h-4 w-4 animate-spin" />}

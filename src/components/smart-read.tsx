@@ -16,7 +16,7 @@ export const WALLET_LABELS: Record<string, string> = {
   cash: "نقدي",
 };
 
-type Customer = { id: string; name: string; phone: string };
+type Customer = { id: string; name: string; phone: string; fatherName?: string; instapayUser1?: string; instapayUser2?: string };
 
 export function customerSuggestions(customers: Customer[], ext: Extraction) {
   return suggestCustomers(customers, {

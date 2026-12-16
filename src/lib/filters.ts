@@ -209,7 +209,7 @@ export function matchesCustomerQuery(
  * Phone match wins; otherwise customers sharing at least two name words
  * (or the whole name when it is a single word).
  */
-export function suggestCustomers<T extends { id: string; name: string; phone: string }>(
+export function suggestCustomers<T extends { id: string; name: string; phone: string; fatherName?: string; instapayUser1?: string; instapayUser2?: string }>(
   customers: T[],
   hints: { phones: (string | null | undefined)[]; names: (string | null | undefined)[] },
 ): T[] {
@@ -224,11 +224,13 @@ export function suggestCustomers<T extends { id: string; name: string; phone: st
   const names = hints.names.map((n) => normalizeName(n ?? "")).filter(Boolean);
   if (!names.length) return [];
   return customers.filter((c) => {
-    const cw = normalizeName(c.name).split(" ");
-    return names.some((n) => {
-      const nw = n.split(" ");
-      const shared = nw.filter((w) => w.length > 1 && cw.includes(w)).length;
-      return shared >= Math.min(2, nw.length, cw.length) && shared > 0;
+    return [c.name, c.fatherName, c.instapayUser1, c.instapayUser2].filter(Boolean).some((alias) => {
+      const cw = normalizeName(alias ?? "").split(" ");
+      return names.some((n) => {
+        const nw = n.split(" ");
+        const shared = nw.filter((w) => w.length > 1 && cw.includes(w)).length;
+        return shared >= Math.min(2, nw.length, cw.length) && shared > 0;
+      });
     });
   });
 }

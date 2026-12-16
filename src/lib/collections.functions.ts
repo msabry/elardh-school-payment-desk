@@ -1,4 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+import { parseSharedReceipt, SHARE_PREFIX } from "./shared-receipt";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { splitError, type ChildShare } from "./split-payments";
 import {
@@ -424,13 +426,21 @@ export const analyzeScreenshot = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator(
     (input: { transactionId?: string; image: { name: string; mimeType: string; dataBase64: string } }) => {
-      if (!input?.image?.dataBase64) throw new Error("Screenshot is required");
-      if (!input.image.mimeType.startsWith("image/")) throw new Error("Upload an image");
-      if (input.image.dataBase64.length > 7_000_000) throw new Error("Screenshot is too large (max ~5 MB)");
-      return input;
+      const parsed = z.object({ transactionId: z.string().min(1).optional(), image: z.object({
+        name: z.string().min(1).max(200), mimeType: z.enum(["image/png", "image/jpeg", "image/webp"]),
+        dataBase64: z.string().min(1).max(7_000_000),
+      }) }).parse(input);
+      if (!parseSharedReceipt(SHARE_PREFIX + JSON.stringify(parsed.image))) throw new Error("Invalid receipt image (max 5 MB)");
+      return parsed;
     },
   )
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
+    const gw = await import("./google-gateway");
+    const email = (context.claims.email as string | undefined)?.trim().toLowerCase();
+    const accountants = await gw.getValues("Accountants!A2:C100");
+    if (!email || !accountants.some((row) => (row[0] ?? "").trim().toLowerCase() === email && ["accountant1", "accountant2"].includes((row[2] ?? "").trim().toLowerCase()))) {
+      throw new Error("غير مسموح بقراءة الإيصالات لهذا الحساب");
+    }
     const { extractImage } = await import("./sms-ai.server");
     const extraction = await extractImage(data.image.dataBase64, data.image.mimeType);
     // Keep the screenshot with the transaction when it has no receipt yet (column K).
@@ -439,6 +449,7 @@ export const analyzeScreenshot = createServerFn({ method: "POST" })
         const gw = await import("./google-gateway");
         const rows = await gw.getValues("Transactions!A2:K1000");
         const idx = rows.findIndex((r) => r[0] === data.transactionId);
+        if (idx < 0) throw new Error("Transaction not found");
         if (idx >= 0 && !(rows[idx]?.[10] ?? "").trim()) {
           const safeName = data.image.name.replace(/[^\w.\- ]/g, "_");
           const fileId = await gw.uploadReceipt(`${Date.now()}-${safeName}`, data.image.mimeType, data.image.dataBase64);

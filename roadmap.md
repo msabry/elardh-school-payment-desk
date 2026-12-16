@@ -1,5 +1,7 @@
 # Roadmap
 
+- [x] Automatic receipt scanning on both collection forms and supplier payments: editable extracted fields, receipt-only Accountant 2 entry, matching by aliases, deduplication/stale-result/failure tests; real AI sample scan verified without saving a transaction
+
 - [x] Android picture sharing: manifest/icons, bounded no-store incoming share, both collection forms receive attachments; browser POST/preview/removal/sign-in checks passed
 - [ ] Android system Share menu: awaits publishing, reinstalling from Chrome on the user's phone, and a real bank-app picture share
 

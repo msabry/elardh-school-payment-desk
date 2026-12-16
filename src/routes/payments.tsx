@@ -1,7 +1,8 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { ArrowRight, Loader2, Paperclip, Banknote } from "lucide-react";
+import { ArrowRight, Loader2, Banknote } from "lucide-react";
+import { AutomaticReceipt } from "@/components/automatic-receipt";
 
 import { supabase } from "@/integrations/supabase/client";
 import { lovable } from "@/integrations/lovable";
@@ -54,6 +55,7 @@ function PaymentsPage() {
   const [reading, setReading] = useState(false);
   const [ext, setExt] = useState<Extraction | null>(null);
   const [receipt, setReceipt] = useState<File | null>(null);
+  const [scanningReceipt, setScanningReceipt] = useState(false);
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<string | null>(null);
   const mismatches = ext
@@ -366,23 +368,18 @@ function PaymentsPage() {
               />
             </div>
 
-            <div>
-              <label className={labelCls}>الإيصال (اختياري)</label>
-              <label className="flex cursor-pointer items-center gap-2 rounded-xl border border-dashed border-input bg-card px-3 py-3 text-sm text-muted-foreground">
-                <Paperclip className="h-4 w-4" />
-                {receipt ? receipt.name : "أرفق إيصال التحويل…"}
-                <input
-                  type="file"
-                  accept="image/*,application/pdf"
-                  className="hidden"
-                  onChange={(e) => setReceipt(e.target.files?.[0] ?? null)}
-                />
-              </label>
-            </div>
+            <AutomaticReceipt file={receipt} onChange={setReceipt} onBusy={setScanningReceipt} onExtract={(result) => {
+              setExt(result);
+              if (result.amount != null) setAmount(String(result.amount));
+              if (result.wallet) setWallet(result.wallet);
+              if (result.transferReference) setReference(result.transferReference);
+              const suggestions = customerSuggestions(suppliers ?? [], result);
+              if (suggestions.length === 1 && !supplier) setSupplier({ id: suggestions[0]!.id, name: suggestions[0]!.name });
+            }} />
 
             <button
               onClick={submit}
-              disabled={busy}
+              disabled={busy || scanningReceipt}
               className="flex w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 py-3.5 text-sm font-semibold text-primary-foreground disabled:opacity-60"
             >
               {busy && <Loader2 className="h-4 w-4 animate-spin" />}
