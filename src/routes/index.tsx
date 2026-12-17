@@ -3,7 +3,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { Button } from "@/components/ui/button";
 import { AutomaticReceipt } from "@/components/automatic-receipt";
-import { receiptPayload, takeSharedReceipt } from "@/lib/shared-receipt";
+import { receiptPayload } from "@/lib/shared-receipt";
+import { ReceiptTypeChoice, useReceiptDraft } from "@/components/receipt-flow";
 import { equalShares, splitError } from "@/lib/split-payments";
 import { activeProgramIds, cairoDateString, findMismatches, isValidTransactionDate, matchesCustomerQuery, pickActiveEnrollment } from "@/lib/filters";
 import { SmartReadResult, customerSuggestions, type Extraction } from "@/components/smart-read";
@@ -53,12 +54,7 @@ function Index() {
   const [master, setMaster] = useState<MasterData | null>(null);
   const [pendingCount, setPendingCount] = useState<number | null>(null);
   const [signingIn, setSigningIn] = useState(false);
-  const [sharedReceipt, setSharedReceipt] = useState<File | null>(null);
-
-  useEffect(() => {
-    const receipt = takeSharedReceipt();
-    if (receipt) setSharedReceipt(receipt);
-  }, []);
+  const { receipt: sharedReceipt, setReceipt: setSharedReceipt } = useReceiptDraft();
 
   useEffect(() => {
     let cancelled = false;
@@ -230,9 +226,9 @@ function Index() {
               </h2>
               <div className="p-4">
                 {role.role === "accountant2" ? (
-                  <Accountant2Form master={master} sharedReceipt={sharedReceipt} />
+                  <Accountant2Form master={master} />
                 ) : (
-                  <Accountant1Form master={master} sharedReceipt={sharedReceipt} />
+                  <Accountant1Form master={master} />
                 )}
               </div>
             </section>
@@ -348,7 +344,7 @@ function SuccessBanner({ transactionId, onReset }: { transactionId: string; onRe
   );
 }
 
-function Accountant1Form({ master, sharedReceipt }: { master: MasterData; sharedReceipt: File | null }) {
+function Accountant1Form({ master }: { master: MasterData }) {
   const [customer, setCustomer] = useState<{ id: string; name: string } | null>(null);
   const [kidId, setKidId] = useState("");
   const [programId, setProgramId] = useState("");
@@ -382,7 +378,7 @@ function Accountant1Form({ master, sharedReceipt }: { master: MasterData; shared
       setReading(false);
     }
   }
-  const [receipt, setReceipt] = useState<File | null>(sharedReceipt);
+  const { receipt, setReceipt } = useReceiptDraft();
   const [scanningReceipt, setScanningReceipt] = useState(false);
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<string | null>(null);
@@ -613,6 +609,7 @@ function Accountant1Form({ master, sharedReceipt }: { master: MasterData; shared
         />
       </div>
 
+      <ReceiptTypeChoice type="collection" />
       <AutomaticReceipt file={receipt} onChange={setReceipt} onBusy={setScanningReceipt} onExtract={(r) => {
         setExt(r);
         if (r.amount != null) setAmount(String(r.amount));
@@ -637,8 +634,8 @@ function Accountant1Form({ master, sharedReceipt }: { master: MasterData; shared
   );
 }
 
-function Accountant2Form({ master, sharedReceipt }: { master: MasterData; sharedReceipt: File | null }) {
-  const [receipt, setReceipt] = useState<File | null>(sharedReceipt);
+function Accountant2Form({ master }: { master: MasterData }) {
+  const { receipt, setReceipt } = useReceiptDraft();
   const [scanningReceipt, setScanningReceipt] = useState(false);
   const [reference, setReference] = useState("");
   const [customer, setCustomer] = useState<{ id: string; name: string } | null>(null);
@@ -894,6 +891,7 @@ function Accountant2Form({ master, sharedReceipt }: { master: MasterData; shared
         <label className={labelCls}>مرجع التحويل (اختياري)</label>
         <input value={reference} onChange={(e) => setReference(e.target.value)} placeholder="مرجع التحويل المقروء من الإيصال" className={inputCls} />
       </div>
+      <ReceiptTypeChoice type="collection" />
       <AutomaticReceipt file={receipt} onChange={setReceipt} onBusy={setScanningReceipt} onExtract={(r) => {
         setCheck(r);
         if (r.amount != null) { setAmount(String(r.amount)); if (splitting) redistribute(String(r.amount)); }

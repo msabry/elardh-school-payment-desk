@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { ArrowRight, Loader2, Banknote } from "lucide-react";
 import { AutomaticReceipt } from "@/components/automatic-receipt";
+import { ReceiptTypeChoice, useReceiptDraft } from "@/components/receipt-flow";
 
 import { supabase } from "@/integrations/supabase/client";
 import { lovable } from "@/integrations/lovable";
@@ -54,7 +55,7 @@ function PaymentsPage() {
   const [sms, setSms] = useState("");
   const [reading, setReading] = useState(false);
   const [ext, setExt] = useState<Extraction | null>(null);
-  const [receipt, setReceipt] = useState<File | null>(null);
+  const { receipt, setReceipt } = useReceiptDraft();
   const [scanningReceipt, setScanningReceipt] = useState(false);
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<string | null>(null);
@@ -368,6 +369,7 @@ function PaymentsPage() {
               />
             </div>
 
+            <ReceiptTypeChoice type="payment" />
             <AutomaticReceipt file={receipt} onChange={setReceipt} onBusy={setScanningReceipt} onExtract={(result) => {
               setExt(result);
               if (result.amount != null) setAmount(String(result.amount));

@@ -1,5 +1,7 @@
 # Roadmap
 
+- [x] Receipt type choice: collection/payment options preserve attachment across forms; browser navigation/removal/phone checks passed, automatic scanning regression tests passed
+
 - [x] Automatic receipt scanning on both collection forms and supplier payments: editable extracted fields, receipt-only Accountant 2 entry, matching by aliases, deduplication/stale-result/failure tests; real AI sample scan verified without saving a transaction
 
 - [x] Android picture sharing: manifest/icons, bounded no-store incoming share, both collection forms receive attachments; browser POST/preview/removal/sign-in checks passed
