@@ -77,17 +77,22 @@ export function SmartReadResult({
                   type="button"
                   onClick={() => onPickCustomer(c)}
                   className={
-                    "rounded-lg border px-2 py-1 font-medium " +
+                    "rounded-lg border px-2 py-1 text-right font-medium " +
                     (selectedCustomerId === c.id
                       ? "border-primary bg-primary text-primary-foreground"
                       : "border-input bg-card")
                   }
                 >
-                  {c.name} <span className="opacity-70">{c.id}</span>
+                  <span className="block">
+                    {c.name} <span className="opacity-70">{c.id}</span>
+                  </span>
+                  {c.fatherName && <span className="block opacity-80">الأب: {c.fatherName}</span>}
                 </button>
               ) : (
                 <span key={c.id} className="font-medium">
-                  {c.name} ({c.id}){selectedCustomerId === c.id ? " ✓" : ""}
+                  {c.name}
+                  {c.fatherName ? ` — الأب: ${c.fatherName}` : ""} ({c.id})
+                  {selectedCustomerId === c.id ? " ✓" : ""}
                 </span>
               ),
             )}
