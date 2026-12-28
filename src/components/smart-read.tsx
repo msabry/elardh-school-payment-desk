@@ -8,6 +8,8 @@ export type Extraction = {
   senderPhone: string | null;
   receiverName: string | null;
   receiverPhone: string | null;
+  senderInstapayUser?: string | null;
+  receiverInstapayUser?: string | null;
 };
 
 export const WALLET_LABELS: Record<string, string> = {
@@ -21,7 +23,7 @@ type Customer = { id: string; name: string; phone: string; fatherName?: string; 
 export function customerSuggestions(customers: Customer[], ext: Extraction) {
   return suggestCustomers(customers, {
     phones: [ext.senderPhone, ext.receiverPhone],
-    names: [ext.senderName, ext.receiverName],
+    names: [ext.senderName, ext.receiverName, ext.senderInstapayUser, ext.receiverInstapayUser],
   });
 }
 
@@ -59,6 +61,8 @@ export function SmartReadResult({
       <p>مرجع التحويل: {ext.transferReference ?? "غير موجود"}</p>
       <p>المُرسِل: {party(ext.senderName, ext.senderPhone)}</p>
       <p>المُستلِم: {party(ext.receiverName, ext.receiverPhone)}</p>
+      {ext.senderInstapayUser && <p>مستخدم إنستاباي المُرسِل: {ext.senderInstapayUser}</p>}
+      {ext.receiverInstapayUser && <p>مستخدم إنستاباي المُستلِم: {ext.receiverInstapayUser}</p>}
 
       <div className="mt-2">
         <p className="font-semibold">{suggestionsTitle}</p>

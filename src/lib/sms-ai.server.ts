@@ -9,6 +9,8 @@ export type SmsExtraction = {
   senderPhone: string | null;
   receiverName: string | null;
   receiverPhone: string | null;
+  senderInstapayUser: string | null;
+  receiverInstapayUser: string | null;
 };
 
 const schema = z.object({
@@ -19,6 +21,8 @@ const schema = z.object({
   senderPhone: z.string().nullable(),
   receiverName: z.string().nullable(),
   receiverPhone: z.string().nullable(),
+  senderInstapayUser: z.string().nullable(),
+  receiverInstapayUser: z.string().nullable(),
 });
 
 const SYSTEM =
@@ -27,6 +31,8 @@ const SYSTEM =
   "wallet: 'instapay' if InstaPay/IPN/انستاباي, 'vodaphone' if Vodafone Cash/فودافون كاش, 'cash' only if explicitly cash, else null; " +
   "transferReference: the reference/transaction number (رقم مرجعي / Ref); " +
   "senderName/senderPhone: who sent the money (من / from), receiverName/receiverPhone: who received it (إلى / to). " +
+  "senderInstapayUser/receiverInstapayUser: the sender's/receiver's InstaPay username or Instant Payment Address (IPA), including handles ending in @instapay. Preserve the visible handle exactly and keep it separate from the person's name. " +
+  "Read both names and usernames when both are visible. Do not confuse a bank name, app logo or transaction reference with a person's name or username. " +
   "Phones as digits. Use null for anything not present.";
 
 export function extractSms(smsText: string): Promise<SmsExtraction> {
@@ -48,7 +54,7 @@ async function extract(text: string, imageUrl?: string): Promise<SmsExtraction> 
       reasoning: { effort: "low", summary: "auto" },
       include: ["reasoning.encrypted_content"],
       text: { format: { type: "json_schema", name: "payment_confirmation", strict: true,
-        schema: { type: "object", additionalProperties: false, required: ["amount", "wallet", "transferReference", "senderName", "senderPhone", "receiverName", "receiverPhone"], properties: { amount: { type: ["number", "null"] }, wallet: { type: ["string", "null"], enum: ["instapay", "vodaphone", "cash", null] }, ...Object.fromEntries(["transferReference", "senderName", "senderPhone", "receiverName", "receiverPhone"].map((key) => [key, { type: ["string", "null"] }])) } } } },
+        schema: { type: "object", additionalProperties: false, required: ["amount", "wallet", "transferReference", "senderName", "senderPhone", "receiverName", "receiverPhone", "senderInstapayUser", "receiverInstapayUser"], properties: { amount: { type: ["number", "null"] }, wallet: { type: ["string", "null"], enum: ["instapay", "vodaphone", "cash", null] }, ...Object.fromEntries(["transferReference", "senderName", "senderPhone", "receiverName", "receiverPhone", "senderInstapayUser", "receiverInstapayUser"].map((key) => [key, { type: ["string", "null"] }])) } } } },
     }, { maxRetries: 0 });
     let output = "";
     let completed = false;
