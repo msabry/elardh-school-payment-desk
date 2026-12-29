@@ -1,5 +1,8 @@
 # Roadmap
 
+- [x] Firebase: Accountant 2 phone registration, Accountant 1 new collection/payment alerts, verified credentials, browser permission/iframe checks, and 93 passing regression tests
+- [ ] Real Android alert receipt and tap-to-review: awaits publishing and permission on Accountant 2’s phone
+
 - [x] Receipt type choice: collection/payment options preserve attachment across forms; browser navigation/removal/phone checks passed, automatic scanning regression tests passed
 
 - [x] Automatic receipt scanning on both collection forms and supplier payments: editable extracted fields, receipt-only Accountant 2 entry, matching by aliases, deduplication/stale-result/failure tests; real AI sample scan verified without saving a transaction

@@ -14,7 +14,28 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      accountant_push_devices: {
+        Row: {
+          email: string
+          token: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          email: string
+          token: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          email?: string
+          token?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never

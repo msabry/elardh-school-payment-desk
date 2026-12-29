@@ -1,6 +1,7 @@
 import { beforeEach, expect, it, vi } from "vitest";
 const gw = vi.hoisted(() => ({ batchGetValues: vi.fn(), appendRows: vi.fn(), uploadReceipt: vi.fn() }));
 vi.mock("@/lib/google-gateway", () => gw);
+vi.mock("@/lib/notifications.server", () => ({ notifyNewEntry: vi.fn().mockResolvedValue("not-needed") }));
 vi.mock("@/integrations/supabase/auth-middleware", () => ({ requireSupabaseAuth: {} }));
 vi.mock("@tanstack/react-start", () => ({ createServerFn: () => {
   let validate = (data: unknown) => data;

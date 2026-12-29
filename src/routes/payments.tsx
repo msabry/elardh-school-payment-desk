@@ -178,6 +178,7 @@ function PaymentsPage() {
         },
       });
       setDone(result.paymentId);
+      if (result.notificationStatus === "failed") toast.warning("تم حفظ الدفعة، لكن تعذر إرسال تنبيه المحاسب الثاني.");
     } catch (e) {
       console.error(e);
       toast.error(e instanceof Error ? e.message : "لم نتمكن من حفظ الدفعة");

@@ -2,6 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { Button } from "@/components/ui/button";
+import { PushNotifications } from "@/components/push-notifications";
 import { AutomaticReceipt } from "@/components/automatic-receipt";
 import { receiptPayload } from "@/lib/shared-receipt";
 import { ReceiptTypeChoice, useReceiptDraft } from "@/components/receipt-flow";
@@ -218,6 +219,7 @@ function Index() {
               </div>
             </div>
 
+            {role.role === "accountant2" && <PushNotifications />}
             <div className="my-8 h-1 rounded-full bg-border" />
 
             <section className="overflow-hidden rounded-2xl border-2 border-primary bg-card shadow-md">
@@ -483,6 +485,7 @@ function Accountant1Form({ master }: { master: MasterData }) {
         },
       });
       setDone(result.transactionId);
+      if (result.notificationStatus === "failed") toast.warning("تم حفظ التحصيل، لكن تعذر إرسال تنبيه المحاسب الثاني.");
     } catch (e) {
       console.error(e);
       toast.error(e instanceof Error ? e.message : "لم نتمكن من حفظ التحصيل");
@@ -752,6 +755,7 @@ function Accountant2Form({ master }: { master: MasterData }) {
         },
       });
       setDone(result.transactionId);
+      if (result.notificationStatus === "failed") toast.warning("تم حفظ التحصيل، لكن تعذر إرسال تنبيه المحاسب الثاني.");
     } catch (e) {
       console.error(e);
       toast.error(e instanceof Error ? e.message : "لم نتمكن من حفظ التحصيل");

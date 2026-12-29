@@ -181,7 +181,9 @@ export const submitCollection = createServerFn({ method: "POST" })
       isSplit ? data.amount : "",
     ]));
 
-    return { transactionId, transactionIds, recordDate, transactionDate, receiptFileId };
+    const { notifyNewEntry } = await import("./notifications.server");
+    const notificationStatus = await notifyNewEntry(recordedBy, transactionId, "collection");
+    return { transactionId, transactionIds, recordDate, transactionDate, receiptFileId, notificationStatus };
   });
 
 export type ReviewTransaction = {
@@ -408,7 +410,9 @@ export const submitPayment = createServerFn({ method: "POST" })
       "",
     ]);
 
-    return { paymentId, recordDate, transactionDate, receiptFileId };
+    const { notifyNewEntry } = await import("./notifications.server");
+    const notificationStatus = await notifyNewEntry(recordedBy, paymentId, "payment");
+    return { paymentId, recordDate, transactionDate, receiptFileId, notificationStatus };
   });
 
 export const analyzeSms = createServerFn({ method: "POST" })

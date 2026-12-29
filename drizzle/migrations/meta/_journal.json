@@ -1,5 +1,13 @@
 {
   "version": "7",
   "dialect": "postgresql",
-  "entries": []
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1798561940224,
+      "tag": "0000_accountant_push_devices",
+      "breakpoints": true
+    }
+  ]
 }

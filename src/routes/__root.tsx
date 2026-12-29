@@ -11,7 +11,8 @@ import {
 import { useEffect, type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
-import { Toaster } from "sonner";
+import { Toaster, toast } from "sonner";
+import { listenForPush } from "@/lib/firebase-push";
 import { ReceiptDraftProvider } from "@/components/receipt-flow";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 
@@ -118,6 +119,14 @@ function RootShell({ children }: { children: ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
+  useEffect(() => {
+    let disposed = false;
+    let unsubscribe = () => {};
+    listenForPush((title, body) => toast(title, { description: body, action: {
+      label: "فتح المراجعة", onClick: () => { window.location.assign("/review"); },
+    } })).then(cleanup => { if (disposed) cleanup(); else unsubscribe = cleanup; }).catch(() => {});
+    return () => { disposed = true; unsubscribe(); };
+  }, []);
 
   return (
     <QueryClientProvider client={queryClient}>
