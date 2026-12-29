@@ -43,3 +43,7 @@ it("does not immediately retry or delete a token on quota errors", async () => {
   expect(mocks.fetch).toHaveBeenCalledTimes(1);
   expect(mocks.eq).not.toHaveBeenCalled();
 });
+it("does not report acceptance when Firebase returns no message acknowledgement", async () => {
+  mocks.fetch.mockResolvedValue(new Response("{}", { status: 200 }));
+  expect(await notifyNewEntry("first@example.com", "PY-TEST", "payment")).toBe("failed");
+});

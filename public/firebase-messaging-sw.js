@@ -1,4 +1,6 @@
 // Messaging only: no fetch handler, page cache, or changes to receipt sharing.
+self.addEventListener("install", () => self.skipWaiting());
+self.addEventListener("activate", event => event.waitUntil(self.clients.claim()));
 // Register click handling before Firebase installs its default handler.
 self.addEventListener("notificationclick", event => {
   event.stopImmediatePropagation();

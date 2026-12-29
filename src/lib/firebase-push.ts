@@ -1,3 +1,5 @@
+import { waitForMessagingWorker } from "./push-worker";
+
 export type PushStatus = "registered" | "not-configured" | "unsupported" | "open-in-new-tab" | "denied";
 
 function config() {
@@ -24,6 +26,7 @@ export async function preparePush(requestPermission = true): Promise<{ status: P
   const app = getApps().find(app => app.name === "collections-push") ?? initializeApp(firebaseConfig, "collections-push");
   const query = new URLSearchParams(firebaseConfig).toString();
   const registration = await navigator.serviceWorker.register(`/firebase-messaging-sw.js?${query}`);
+  await waitForMessagingWorker(registration);
   const token = await getToken(getMessaging(app), { vapidKey, serviceWorkerRegistration: registration });
   return token ? { status: "registered", token } : { status: "denied" };
 }
@@ -36,5 +39,21 @@ export async function listenForPush(onMessage: (title: string, body: string) => 
   if (!(await isSupported())) return () => {};
   const { initializeApp, getApps } = await import("firebase/app");
   const app = getApps().find(app => app.name === "collections-push") ?? initializeApp(firebaseConfig, "collections-push");
-  return subscribe(getMessaging(app), payload => onMessage(payload.notification?.title ?? "عملية جديدة", payload.notification?.body ?? "افتح صفحة المراجعة."));
+  return subscribe(getMessaging(app), payload => {
+    const title = payload.notification?.title ?? "عملية جديدة";
+    const body = payload.notification?.body ?? "افتح صفحة المراجعة.";
+    onMessage(title, body);
+    // Firebase displays background messages; foreground messages need an explicit system alert.
+    showForegroundNotification(title, body, payload.data?.["entryId"] ?? "new-entry").catch(() => {});
+  });
+}
+
+export async function showForegroundNotification(title: string, body: string, entryId: string): Promise<void> {
+  if (!("Notification" in window) || Notification.permission !== "granted" || !("serviceWorker" in navigator)) return;
+  const registrations = await navigator.serviceWorker.getRegistrations();
+  const registration = registrations.find(registration => {
+    const scriptURL = registration.active?.scriptURL;
+    return scriptURL && new URL(scriptURL).pathname === "/firebase-messaging-sw.js";
+  });
+  await registration?.showNotification(title, { body, tag: entryId, icon: "/app-icon-192.png", data: { path: "/review" } });
 }

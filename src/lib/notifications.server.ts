@@ -8,9 +8,6 @@ export async function notifyNewEntry(senderEmail: string, entryId: string, kind:
     const recipients = notificationRecipients(rows, senderEmail);
     if (!recipients.length) return "not-needed";
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const apiKey = process.env["LOVABLE_API_KEY"];
-    const connectionKey = process.env["FIREBASE_MESSAGING_API_KEY"];
-    if (!apiKey || !connectionKey) throw new Error("Firebase notification connection is not configured");
     let sent = 0;
     let failed = false;
     // Page registrations; keep each invocation's outbound requests sequential and bounded in memory.
@@ -21,29 +18,11 @@ export async function notifyNewEntry(senderEmail: string, entryId: string, kind:
       if (error) throw error;
       if (!devices?.length) break;
       for (const device of devices) {
-        try {
-          const response = await fetch("https://connector-gateway.lovable.dev/firebase_messaging/v1/projects/_/messages:send", {
-            method: "POST",
-            headers: { Authorization: `Bearer ${apiKey}`, "X-Connection-Api-Key": connectionKey, "Content-Type": "application/json" },
-            signal: AbortSignal.timeout(8000),
-            body: JSON.stringify({ message: {
-              token: device.token,
-              notification: { title: "عملية جديدة بانتظار المراجعة", body: kind === "collection" ? "سجّل المحاسب الأول تحصيلاً جديداً. افتح التطبيق للمراجعة." : "سجّل المحاسب الأول دفعة لمورّد. افتح التطبيق للمراجعة." },
-              data: { path: "/review", entryId },
-              webpush: { fcm_options: { link: "https://elardh-school-payment-desk.lovable.app/review" }, headers: { TTL: "86400" } },
-            } }),
-          });
-          if (!response.ok) {
-            const body = await response.text();
-            // Provider errors can contain tokens: redact those before recording diagnostics.
-            console.error(`Firebase send failed [${response.status}]: ${body.replaceAll(device.token, "[redacted]")}`);
-            if (stalePushToken(response.status, body)) {
-              const { error: removeError } = await supabaseAdmin.from("accountant_push_devices").delete().eq("token", device.token);
-              if (removeError) throw removeError;
-            }
-            failed = true; // No immediate retries on quota, server or other provider failures.
-          } else { await response.text(); sent++; }
-        } catch (error) { console.error("Firebase notification delivery failed", error); failed = true; }
+        const accepted = await sendPushMessage(device.token, {
+          title: "عملية جديدة بانتظار المراجعة",
+          body: kind === "collection" ? "سجّل المحاسب الأول تحصيلاً جديداً. افتح التطبيق للمراجعة." : "سجّل المحاسب الأول دفعة لمورّد. افتح التطبيق للمراجعة.",
+        }, entryId);
+        if (accepted) sent++; else failed = true;
       }
       cursor = devices.at(-1)!.token;
     }
@@ -51,5 +30,39 @@ export async function notifyNewEntry(senderEmail: string, entryId: string, kind:
   } catch (error) {
     console.error("New entry notification failed", error);
     return "failed";
+  }
+}
+
+// Call only after checking the caller's role and the device's owner in authenticated server code.
+// Acceptance by Firebase is not proof that Android displayed the notification.
+export async function sendPushMessage(token: string, notification: { title: string; body: string }, entryId: string): Promise<boolean> {
+  try {
+    const apiKey = process.env["LOVABLE_API_KEY"];
+    const connectionKey = process.env["FIREBASE_MESSAGING_API_KEY"];
+    if (!apiKey || !connectionKey) throw new Error("Firebase notification connection is not configured");
+    const response = await fetch("https://connector-gateway.lovable.dev/firebase_messaging/v1/projects/_/messages:send", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${apiKey}`, "X-Connection-Api-Key": connectionKey, "Content-Type": "application/json" },
+      signal: AbortSignal.timeout(8000),
+      body: JSON.stringify({ message: {
+        token, notification, data: { path: "/review", entryId },
+        webpush: { fcm_options: { link: "https://elardh-school-payment-desk.lovable.app/review" }, headers: { TTL: "86400" }, notification: { tag: entryId, icon: "/app-icon-192.png" } },
+      } }),
+    });
+    if (!response.ok) {
+      const body = await response.text();
+      console.error(`Firebase send failed [${response.status}]: ${body.replaceAll(token, "[redacted]")}`);
+      if (stalePushToken(response.status, body)) {
+        const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+        const { error } = await supabaseAdmin.from("accountant_push_devices").delete().eq("token", token);
+        if (error) throw error;
+      }
+      return false; // No immediate retries on quota, server or other provider failures.
+    }
+    const result = await response.json() as { name?: unknown };
+    return typeof result.name === "string" && result.name.length > 0;
+  } catch (error) {
+    console.error("Firebase notification delivery failed", error instanceof Error ? error.name : "Unknown error");
+    return false;
   }
 }
