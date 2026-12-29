@@ -1,4 +1,4 @@
-import { notificationRecipients, stalePushToken, type NotificationStatus } from "./notifications";
+import { notificationRecipients, senderRoleLabel, stalePushToken, type NotificationStatus } from "./notifications";
 
 // Called only after an authenticated save has succeeded. Failure cannot roll back the saved entry.
 export async function notifyNewEntry(senderEmail: string, entryId: string, kind: "collection" | "payment"): Promise<NotificationStatus> {
@@ -7,6 +7,7 @@ export async function notifyNewEntry(senderEmail: string, entryId: string, kind:
     const rows = await gw.getValues("Accountants!A2:C100");
     const recipients = notificationRecipients(rows, senderEmail);
     if (!recipients.length) return "not-needed";
+    const senderLabel = senderRoleLabel(rows, senderEmail);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     let sent = 0;
     let failed = false;
@@ -20,7 +21,7 @@ export async function notifyNewEntry(senderEmail: string, entryId: string, kind:
       for (const device of devices) {
         const accepted = await sendPushMessage(device.token, {
           title: "عملية جديدة بانتظار المراجعة",
-          body: kind === "collection" ? "سجّل المحاسب الأول تحصيلاً جديداً. افتح التطبيق للمراجعة." : "سجّل المحاسب الأول دفعة لمورّد. افتح التطبيق للمراجعة.",
+          body: kind === "collection" ? `سجّل ${senderLabel} تحصيلاً جديداً. افتح التطبيق للمراجعة.` : `سجّل ${senderLabel} دفعة لمورّد. افتح التطبيق للمراجعة.`,
         }, entryId);
         if (accepted) sent++; else failed = true;
       }

@@ -3,6 +3,7 @@
 - [x] Firebase: Accountant 2 phone registration, Accountant 1 new collection/payment alerts, verified credentials, browser permission/iframe checks, and 93 passing regression tests
 - [x] Delivery verification: fixed first-registration activation timing, foreground system alerts, and added an own-phone test notification; 106 regression tests pass
 - [x] Publish notification delivery changes: published commit 8476e8c on December 29; private named-person audience retained
+- [x] Notifications for both accountants: each is alerted when the other records a collection or supplier payment; both can enable alerts and send an own-phone test; 109 regression tests pass
 - [ ] Real Android alert receipt and tap-to-review: awaits Accountant 2’s phone permission and answer to the phone-test question; the sandbox browser refuses push subscriptions
 
 - [x] Receipt type choice: collection/payment options preserve attachment across forms; browser navigation/removal/phone checks passed, automatic scanning regression tests passed

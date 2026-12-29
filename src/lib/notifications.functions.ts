@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { isAccountant } from "./notifications";
 
 export const savePushDevice = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -9,9 +10,8 @@ export const savePushDevice = createServerFn({ method: "POST" })
     const email = (context.claims.email as string | undefined)?.trim().toLowerCase() ?? "";
     const gw = await import("./google-gateway");
     const rows = await gw.getValues("Accountants!A2:C100");
-    const role = rows.find(row => (row[0] ?? "").trim().toLowerCase() === email)?.[2]?.trim().toLowerCase();
     // Removal remains possible after a role change, but only for the caller's registration.
-    if (data.enabled && (!email || role !== "accountant2")) throw new Error("التنبيهات متاحة للمحاسب الثاني فقط");
+    if (data.enabled && !isAccountant(rows, email)) throw new Error("التنبيهات متاحة للمحاسبين المسجلين في الجدول فقط");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const result = data.enabled
       ? await supabaseAdmin.from("accountant_push_devices").upsert({ token: data.token, user_id: context.userId, email, updated_at: new Date().toISOString() })
@@ -27,8 +27,7 @@ export const sendTestPush = createServerFn({ method: "POST" })
     const email = (context.claims.email as string | undefined)?.trim().toLowerCase() ?? "";
     const gw = await import("./google-gateway");
     const rows = await gw.getValues("Accountants!A2:C100");
-    const role = rows.find(row => (row[0] ?? "").trim().toLowerCase() === email)?.[2]?.trim().toLowerCase();
-    if (!email || role !== "accountant2") throw new Error("التنبيهات متاحة للمحاسب الثاني فقط");
+    if (!isAccountant(rows, email)) throw new Error("التنبيهات متاحة للمحاسبين المسجلين في الجدول فقط");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: device, error } = await supabaseAdmin.from("accountant_push_devices")
       .select("token").eq("token", data.token).eq("user_id", context.userId).maybeSingle();

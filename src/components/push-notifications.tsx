@@ -6,7 +6,7 @@ import { savePushDevice, sendTestPush } from "@/lib/notifications.functions";
 import { preparePush, type PushStatus } from "@/lib/firebase-push";
 
 const messages: Record<PushStatus, string> = {
-  registered: "تم تفعيل التنبيهات على هذا الهاتف لعمليات المحاسب الأول الجديدة.",
+  registered: "تم تفعيل التنبيهات على هذا الهاتف للعمليات الجديدة بانتظار المراجعة.",
   "open-in-new-tab": "افتح التطبيق في تبويب مستقل أو استخدم التطبيق المنشور لتفعيل التنبيهات.",
   "not-configured": "حدّث اتصال Firebase واختر Include web push لإعداد التنبيهات.",
   unsupported: "هذا المتصفح لا يدعم التنبيهات. استخدم Chrome على هاتف Android.",
@@ -52,8 +52,8 @@ export function PushNotifications() {
     },
   });
   const busy = mutation.isPending || testMutation.isPending;
-  return <section aria-label="تنبيهات المحاسب الثاني" className="my-4 rounded-xl border border-border bg-card p-3 text-sm">
-    <p className="mb-2 text-muted-foreground">تنبيه عند تسجيل المحاسب الأول تحصيلاً أو دفعة جديدة.</p>
+  return <section aria-label="تنبيهات المراجعة" className="my-4 rounded-xl border border-border bg-card p-3 text-sm">
+    <p className="mb-2 text-muted-foreground">تنبيه عند تسجيل المحاسب الآخر تحصيلاً أو دفعة جديدة.</p>
     <div className="flex flex-wrap gap-2">
       <Button type="button" disabled={busy} onClick={() => mutation.mutate(true)}>تفعيل التنبيهات</Button>
       <Button type="button" variant="outline" disabled={busy} onClick={() => mutation.mutate(false)}>إيقاف التنبيهات</Button>

@@ -24,9 +24,14 @@ it("stores the verified Accountant 2 identity, not an identity from input", asyn
   await savePushDevice({ data: { token: "device", enabled: true, email: "fake@example.com" } } as never);
   expect(mocks.upsert).toHaveBeenCalledWith(expect.objectContaining({ token: "device", user_id: "verified-user", email: "second@example.com" }));
 });
-it("rejects enabling for Accountant 1", async () => {
+it("stores the verified Accountant 1 identity too", async () => {
   mocks.getValues.mockResolvedValue([["second@example.com", "First", "accountant1"]]);
-  await expect(savePushDevice({ data: { token: "device", enabled: true } })).rejects.toThrow("التنبيهات متاحة للمحاسب الثاني فقط");
+  await savePushDevice({ data: { token: "device", enabled: true } });
+  expect(mocks.upsert).toHaveBeenCalledWith(expect.objectContaining({ token: "device", user_id: "verified-user", email: "second@example.com" }));
+});
+it("rejects enabling for a user who is not listed as an accountant", async () => {
+  mocks.getValues.mockResolvedValue([["second@example.com", "Viewer", "viewer"]]);
+  await expect(savePushDevice({ data: { token: "device", enabled: true } })).rejects.toThrow("التنبيهات متاحة للمحاسبين المسجلين في الجدول فقط");
   expect(mocks.upsert).not.toHaveBeenCalled();
 });
 it("can remove only the caller's current registration", async () => {
@@ -47,8 +52,8 @@ it("rejects a test for an unowned or unregistered token", async () => {
   await expect(sendTestPush({ data: { token: "other-device" } })).rejects.toThrow("فعّل التنبيهات");
   expect(mocks.sendPushMessage).not.toHaveBeenCalled();
 });
-it("rejects test delivery for a caller who is not Accountant 2", async () => {
-  mocks.getValues.mockResolvedValue([["second@example.com", "First", "accountant1"]]);
-  await expect(sendTestPush({ data: { token: "device" } })).rejects.toThrow("التنبيهات متاحة للمحاسب الثاني فقط");
+it("rejects test delivery for a caller who is not listed as an accountant", async () => {
+  mocks.getValues.mockResolvedValue([["second@example.com", "Viewer", "viewer"]]);
+  await expect(sendTestPush({ data: { token: "device" } })).rejects.toThrow("التنبيهات متاحة للمحاسبين المسجلين في الجدول فقط");
   expect(mocks.sendPushMessage).not.toHaveBeenCalled();
 });

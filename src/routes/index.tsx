@@ -219,7 +219,7 @@ function Index() {
               </div>
             </div>
 
-            {role.role === "accountant2" && <PushNotifications />}
+            <PushNotifications />
             <div className="my-8 h-1 rounded-full bg-border" />
 
             <section className="overflow-hidden rounded-2xl border-2 border-primary bg-card shadow-md">
@@ -485,7 +485,7 @@ function Accountant1Form({ master }: { master: MasterData }) {
         },
       });
       setDone(result.transactionId);
-      if (result.notificationStatus === "failed") toast.warning("تم حفظ التحصيل، لكن تعذر إرسال تنبيه المحاسب الثاني.");
+      if (result.notificationStatus === "failed") toast.warning("تم حفظ التحصيل، لكن تعذر إرسال تنبيه المراجعة.");
     } catch (e) {
       console.error(e);
       toast.error(e instanceof Error ? e.message : "لم نتمكن من حفظ التحصيل");
@@ -755,7 +755,7 @@ function Accountant2Form({ master }: { master: MasterData }) {
         },
       });
       setDone(result.transactionId);
-      if (result.notificationStatus === "failed") toast.warning("تم حفظ التحصيل، لكن تعذر إرسال تنبيه المحاسب الثاني.");
+      if (result.notificationStatus === "failed") toast.warning("تم حفظ التحصيل، لكن تعذر إرسال تنبيه المراجعة.");
     } catch (e) {
       console.error(e);
       toast.error(e instanceof Error ? e.message : "لم نتمكن من حفظ التحصيل");

@@ -2,11 +2,13 @@ import { describe, expect, it } from "vitest";
 import { notificationRecipients, stalePushToken } from "@/lib/notifications";
 const rows = [["one@example.com", "One", "accountant1"], ["two@example.com", "Two", "accountant2"], [" TWO@example.com ", "Duplicate", " Accountant2 "], ["other@example.com", "Other", "accountant1"]];
 describe("accountant notifications", () => {
-  it("notifies only Accountant 2 when Accountant 1 records an entry", () => {
+  it("notifies every Accountant 2 device when Accountant 1 records an entry", () => {
     expect(notificationRecipients(rows, " ONE@example.com ")).toEqual(["two@example.com"]);
   });
-  it("does not notify for Accountant 2 or unlisted senders", () => {
-    expect(notificationRecipients(rows, "two@example.com")).toEqual([]);
+  it("notifies every Accountant 1 device when Accountant 2 records an entry", () => {
+    expect(notificationRecipients(rows, "two@example.com")).toEqual(["one@example.com", "other@example.com"]);
+  });
+  it("does not notify for unlisted senders", () => {
     expect(notificationRecipients(rows, "stranger@example.com")).toEqual([]);
     expect(notificationRecipients(rows, "")).toEqual([]);
   });

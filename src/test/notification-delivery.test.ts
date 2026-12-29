@@ -24,12 +24,20 @@ it("sends a collection alert through Firebase with review destination and no pri
   expect(body.message.token).toBe("test-device-token");
   expect(body.message.data).toEqual({ path: "/review", entryId: "TXN-TEST" });
   expect(body.message.notification.body).toContain("تحصيلاً");
+  expect(body.message.notification.body).toContain("المحاسب الأول");
   expect(body.message.notification.body).not.toContain("first@example.com");
 });
-it("does not send alerts for Accountant 2 entries", async () => {
-  expect(await notifyNewEntry("second@example.com", "TXN-TEST", "collection")).toBe("not-needed");
-  expect(mocks.fetch).not.toHaveBeenCalled();
-  expect(mocks.from).not.toHaveBeenCalled();
+it("sends an alert to Accountant 1 when Accountant 2 records an entry", async () => {
+  expect(await notifyNewEntry("second@example.com", "TXN-TEST", "collection")).toBe("sent");
+  const body = JSON.parse(mocks.fetch.mock.calls[0]![1].body);
+  expect(body.message.notification.body).toContain("المحاسب الثاني");
+  expect(body.message.notification.body).not.toContain("second@example.com");
+});
+it("names the recording accountant in a supplier payment alert", async () => {
+  expect(await notifyNewEntry("second@example.com", "PY-TEST", "payment")).toBe("sent");
+  const body = JSON.parse(mocks.fetch.mock.calls[0]![1].body);
+  expect(body.message.notification.body).toContain("دفعة لمورّد");
+  expect(body.message.notification.body).toContain("المحاسب الثاني");
 });
 it("removes an unregistered token without retrying it", async () => {
   mocks.fetch.mockResolvedValue(new Response(JSON.stringify({ error: { details: [{ "@type": "type.googleapis.com/google.firebase.fcm.v1.FcmError", errorCode: "UNREGISTERED" }] } }), { status: 404 }));
