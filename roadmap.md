@@ -1,5 +1,7 @@
 # Roadmap
 
+- [ ] Transaction child/enrollment IDs: append T/U headers, safely backfill existing collections, save IDs for new/split collections and review edits, verify tests and sheet readback
+
 - [x] Firebase: Accountant 2 phone registration, Accountant 1 new collection/payment alerts, verified credentials, browser permission/iframe checks, and 93 passing regression tests
 - [x] Delivery verification: fixed first-registration activation timing, foreground system alerts, and added an own-phone test notification; 106 regression tests pass
 - [x] Publish notification delivery changes: published commit 8476e8c on December 29; private named-person audience retained

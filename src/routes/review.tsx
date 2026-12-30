@@ -34,7 +34,7 @@ const WALLET_LABELS: Record<string, string> = {
   vodaphone: "فودافون كاش",
   cash: "نقدي",
 };
-type Edits = { kidName: string; programName: string; notes: string };
+type Edits = { kidId: string; programId: string; kidName: string; programName: string; notes: string };
 
 /** Column C holds a supplier id for these rows, not a customer id. */
 const isPayment = (t: ReviewTransaction) => isSupplierPayment(t.transactionType);
@@ -116,7 +116,14 @@ function ReviewPage() {
   const [filters, setFilters] = useState<TxFilters>({ ...emptyFilters, status: "pending" });
   const [edits, setEdits] = useState<Record<string, Edits>>({});
   function editOf(t: ReviewTransaction): Edits {
-    return edits[t.transactionId] ?? { kidName: t.kidName, programName: t.programName, notes: t.notes };
+    const master = load.state === "ready" ? load.master : null;
+    const kids = master?.kids.filter((k) => k.customerId === t.customerId && k.name === t.kidName) ?? [];
+    const programs = master?.programs.filter((p) => p.name === t.programName) ?? [];
+    return edits[t.transactionId] ?? {
+      kidId: t.kidId || (kids.length === 1 ? kids[0]?.id ?? "" : ""),
+      programId: master?.enrollments.find((e) => e.id === t.enrollmentId)?.programId || (programs.length === 1 ? programs[0]?.id ?? "" : ""),
+      kidName: t.kidName, programName: t.programName, notes: t.notes,
+    };
   }
   function setEdit(t: ReviewTransaction, patch: Partial<Edits>) {
     setEdits((p) => ({ ...p, [t.transactionId]: { ...editOf(t), ...patch } }));
@@ -129,7 +136,7 @@ function ReviewPage() {
       const e = editOf(t);
       await confirmTransaction({
         data: isAcc1 && !isPayment(t)
-          ? { transactionId: t.transactionId, kidName: e.kidName, programName: e.programName, notes: e.notes.trim() }
+          ? { transactionId: t.transactionId, kidId: e.kidId, programId: e.programId, kidName: e.kidName, programName: e.programName, notes: e.notes.trim() }
           : isAcc1
             ? { transactionId: t.transactionId, notes: e.notes.trim() }
             : { transactionId: t.transactionId },
@@ -442,7 +449,7 @@ function AccountantEdits({
   const kids = payment ? [] : master.kids.filter((k) => k.customerId === t.customerId);
   const kidNames = kids.map((k) => k.name);
   if (value.kidName && !kidNames.includes(value.kidName)) kidNames.unshift(value.kidName);
-  const kid = kids.find((k) => k.name === value.kidName);
+  const kid = kids.find((k) => k.id === value.kidId);
   const activePrograms = activeProgramIds(master.programs);
   const enrolled = kid ? master.enrollments.filter((e) => e.kidId === kid.id).map((e) => e.programId) : [];
   const progList = master.programs.filter((p) => enrolled.includes(p.id));
@@ -459,24 +466,24 @@ function AccountantEdits({
         <>
           <div>
             <label className="mb-1 block text-xs font-medium">الطفل</label>
-            <select value={value.kidName} onChange={(e) => {
-              const k = kids.find((x) => x.name === e.target.value);
+            <select value={value.kidId} onChange={(e) => {
+              const k = kids.find((x) => x.id === e.target.value);
               const a = k ? pickActiveEnrollment(master.enrollments, k.id, activePrograms)?.programId : undefined;
               const name = master.programs.find((p) => p.id === a)?.name ?? "";
-              onChange({ kidName: e.target.value, programName: name });
+              onChange({ kidId: e.target.value, kidName: k?.name ?? "", programId: a ?? "", programName: name });
             }} className={fieldCls}>
               <option value="">اختر الطفل…</option>
-              {kidNames.map((n) => (
-                <option key={n} value={n}>{n}</option>
+              {kids.map((k) => (
+                <option key={k.id} value={k.id}>{k.name}</option>
               ))}
             </select>
           </div>
           <div>
             <label className="mb-1 block text-xs font-medium">البرنامج / الدورة</label>
-            <select value={value.programName} onChange={(e) => onChange({ programName: e.target.value })} className={fieldCls}>
+            <select value={value.programId} onChange={(e) => onChange({ programId: e.target.value, programName: master.programs.find((p) => p.id === e.target.value)?.name ?? "" })} className={fieldCls}>
               <option value="">اختر الدورة…</option>
-              {progNames.map((n) => (
-                <option key={n} value={n}>{n === activeName ? `${n} (الحالية)` : n}</option>
+              {master.programs.filter((p) => progNames.includes(p.name)).sort((a, b) => Number(b.id === activeId) - Number(a.id === activeId)).map((p) => (
+                <option key={p.id} value={p.id}>{p.name === activeName ? `${p.name} (الحالية)` : p.name}</option>
               ))}
             </select>
           </div>

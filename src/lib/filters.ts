@@ -138,6 +138,27 @@ export function normalizeEnrollments(rows: (string | undefined)[][]): Enrollment
   return [...byId.values()];
 }
 
+/** Resolve transaction identity only from real master rows; never guess ambiguous names. */
+export function transactionIdentity(
+  input: { customerId: string; kidId?: string; programId?: string; kidName?: string; programName?: string },
+  kids: { id: string; customerId: string; name: string }[],
+  programs: { id: string; name: string }[],
+  enrollments: Enrollment[],
+): { kidId: string; enrollmentId: string } {
+  const candidates = kids.filter((k) => k.customerId === input.customerId &&
+    (input.kidId ? k.id === input.kidId : Boolean(input.kidName?.trim()) && k.name.trim() === input.kidName?.trim()));
+  const kid = candidates.length === 1 ? candidates[0] : undefined;
+  if (input.kidId && !kid) throw new Error("الطفل لا يتبع العميل المختار");
+  if (!kid) return { kidId: "", enrollmentId: "" };
+  const matchingPrograms = programs.filter((p) => input.programId ? p.id === input.programId :
+    Boolean(input.programName?.trim()) && p.name.trim() === input.programName?.trim());
+  const program = matchingPrograms.length === 1 ? matchingPrograms[0] : undefined;
+  const matches = program ? enrollments.filter((e) => e.kidId === kid.id && e.programId === program.id && e.id === `${kid.id}_${program.id}`) : [];
+  const enrollmentId = matches.length === 1 ? matches[0]?.id ?? "" : "";
+  if (input.programId && !enrollmentId) throw new Error("الطفل غير مسجل في الدورة المختارة");
+  return { kidId: kid.id, enrollmentId };
+}
+
 
 
 /**

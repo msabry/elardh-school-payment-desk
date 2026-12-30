@@ -12,6 +12,7 @@ import {
   normalizeEnrollments,
   resolveTransactionDate,
   transactionDay,
+  transactionIdentity,
   type Enrollment,
 } from "./filters";
 
@@ -89,6 +90,8 @@ type SubmitInput = {
   customerId: string;
   customerName: string;
   kidName?: string;
+  kidId?: string;
+  programId?: string;
   allocations?: ChildShare[];
   programName?: string;
   amount: number;
@@ -122,7 +125,7 @@ export const submitCollection = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const gw = await import("./google-gateway");
 
-    let allocations: { kidName: string; amount: number }[] = [];
+    let allocations: { kidName: string; kidId: string; enrollmentId: string; amount: number }[] = [];
     if (data.allocations) {
       const [accountants = [], kids = []] = await gw.batchGetValues(["Accountants!A2:C100", "Kids!A2:C1000"]);
       const email = (context.claims.email as string | undefined)?.trim().toLowerCase() ?? "";
@@ -131,8 +134,19 @@ export const submitCollection = createServerFn({ method: "POST" })
       allocations = data.allocations.map((share) => {
         const kid = kids.find((r) => r[0] === share.kidId && r[1] === data.customerId && r[2]?.trim());
         if (!kid) throw new Error("الطفل لا يتبع العميل المختار");
-        return { kidName: kid[2] ?? "", amount: share.amount };
+        return { kidName: kid[2] ?? "", kidId: share.kidId, enrollmentId: "", amount: share.amount };
       });
+    }
+
+    let identity = { kidId: "", enrollmentId: "" };
+    if (!data.allocations && (data.kidId || data.kidName)) {
+      const [kids = [], programs = [], enrollments = []] = await gw.batchGetValues([
+        "Kids!A2:C1000", "Programs!A2:B1000", "Enrollments!A2:E1000",
+      ]);
+      identity = transactionIdentity(data,
+        kids.map((r) => ({ id: r[0] ?? "", customerId: r[1] ?? "", name: r[2] ?? "" })),
+        programs.map((r) => ({ id: r[0] ?? "", name: r[1]?.trim() || r[0] || "" })),
+        normalizeEnrollments(enrollments));
     }
 
     let receiptFileId = "";
@@ -156,10 +170,10 @@ export const submitCollection = createServerFn({ method: "POST" })
     // B = automatic record_date, C = user-editable transaction_date,
     // D = customer_supplier_id, M = wallet, N = status, O = type, P = notes.
     const isSplit = allocations.length > 1;
-    const portions = isSplit ? allocations : [{ kidName: data.kidName ?? "", amount: data.amount }];
+    const portions = isSplit ? allocations : [{ kidName: data.kidName ?? "", ...identity, amount: data.amount }];
     const transactionIds = portions.map((_, i) => isSplit ? `${transactionId}-${i + 1}` : transactionId);
     // Q split flag, R shared payment id, S original transfer total (not summed as revenue).
-    await gw.appendRows("Transactions!A1:S1", portions.map((portion, i) => [
+    await gw.appendRows("Transactions!A1:U1", portions.map((portion, i) => [
       transactionIds[i] ?? transactionId,
       recordDate,
       transactionDate,
@@ -179,6 +193,8 @@ export const submitCollection = createServerFn({ method: "POST" })
       isSplit ? "splitted" : "",
       isSplit ? transactionId : "",
       isSplit ? data.amount : "",
+      portion.kidId,
+      portion.enrollmentId,
     ]));
 
     const { notifyNewEntry } = await import("./notifications.server");
@@ -187,6 +203,8 @@ export const submitCollection = createServerFn({ method: "POST" })
   });
 
 export type ReviewTransaction = {
+  kidId: string;
+  enrollmentId: string;
   splitFlag: string;
   paymentGroupId: string;
   paymentTotal: string;
@@ -217,7 +235,7 @@ export const getTransactionsForReview = createServerFn({ method: "GET" })
     // D customer_supplier_id, E customer_name, F kid_name, G program_name,
     // H amount, I transfer_reference, J sms_text, K receipt_file_id,
     // L recorded_by, M wallet, N status, O transaction_type, P notes.
-    const rows = await gw.getValues("Transactions!A2:S1000");
+    const rows = await gw.getValues("Transactions!A2:U1000");
     return rows
       .filter((r) => r[0] && (r[11] ?? "").trim().toLowerCase() !== myEmail)
       .map((r) => ({
@@ -240,13 +258,15 @@ export const getTransactionsForReview = createServerFn({ method: "GET" })
         splitFlag: r[16] ?? "",
         paymentGroupId: r[17] ?? "",
         paymentTotal: r[18] ?? "",
+        kidId: r[19] ?? "",
+        enrollmentId: r[20] ?? "",
       }));
   });
 
 export const confirmTransaction = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator(
-    (input: { transactionId: string; kidName?: string; programName?: string; notes?: string }) => {
+    (input: { transactionId: string; kidId?: string; programId?: string; kidName?: string; programName?: string; notes?: string }) => {
     if (!input?.transactionId) throw new Error("Transaction is required");
     return input;
   },
@@ -254,7 +274,7 @@ export const confirmTransaction = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const myEmail = (context.claims.email as string | undefined)?.toLowerCase() ?? "";
     const gw = await import("./google-gateway");
-    const rows = await gw.getValues("Transactions!A2:P1000");
+    const rows = await gw.getValues("Transactions!A2:U1000");
     const idx = rows.findIndex((r) => r[0] === data.transactionId);
     if (idx < 0) throw new Error("Transaction not found");
     const recordedBy = (rows[idx]?.[11] ?? "").trim().toLowerCase();
@@ -262,6 +282,24 @@ export const confirmTransaction = createServerFn({ method: "POST" })
       throw new Error("You can only review transactions submitted by the other accountant");
     }
     const row = idx + 2;
+    if (!(rows[idx]?.[14] ?? "").toLowerCase().includes("supplier")) {
+      const [kids = [], programs = [], enrollments = []] = await gw.batchGetValues([
+        "Kids!A2:C1000", "Programs!A2:B1000", "Enrollments!A2:E1000",
+      ]);
+      const editing = data.kidName !== undefined || data.programName !== undefined || data.kidId !== undefined || data.programId !== undefined;
+      const identity = transactionIdentity({
+        customerId: rows[idx]?.[3] ?? "",
+        kidName: data.kidName ?? rows[idx]?.[5] ?? "",
+        programName: data.programName ?? rows[idx]?.[6] ?? "",
+        ...(data.kidId ? { kidId: data.kidId } : {}),
+        ...(data.programId ? { programId: data.programId } : {}),
+      }, kids.map((r) => ({ id: r[0] ?? "", customerId: r[1] ?? "", name: r[2] ?? "" })),
+      programs.map((r) => ({ id: r[0] ?? "", name: r[1]?.trim() || r[0] || "" })), normalizeEnrollments(enrollments));
+      await gw.updateValues(`Transactions!T${row}:U${row}`, [[
+        editing ? identity.kidId : rows[idx]?.[19] || identity.kidId,
+        editing ? identity.enrollmentId : rows[idx]?.[20] || identity.enrollmentId,
+      ]]);
+    }
     if (data.kidName !== undefined || data.programName !== undefined) {
       await gw.updateValues(`Transactions!F${row}:G${row}`, [
         [data.kidName ?? rows[idx]?.[5] ?? "", data.programName ?? rows[idx]?.[6] ?? ""],
@@ -467,6 +505,8 @@ export const analyzeScreenshot = createServerFn({ method: "POST" })
   });
 
 export type TransactionRow = {
+  kidId: string;
+  enrollmentId: string;
   splitFlag: string;
   paymentGroupId: string;
   paymentTotal: string;
@@ -489,7 +529,7 @@ export const getAllTransactions = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async (): Promise<TransactionRow[]> => {
     const gw = await import("./google-gateway");
-    const rows = await gw.getValues("Transactions!A2:S1000");
+    const rows = await gw.getValues("Transactions!A2:U1000");
     return rows
       .filter((r) => r[0])
       .map((r) => ({
@@ -509,6 +549,8 @@ export const getAllTransactions = createServerFn({ method: "GET" })
         splitFlag: r[16] ?? "",
         paymentGroupId: r[17] ?? "",
         paymentTotal: r[18] ?? "",
+        kidId: r[19] ?? "",
+        enrollmentId: r[20] ?? "",
       }))
       .reverse();
   });

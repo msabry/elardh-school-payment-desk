@@ -23,6 +23,9 @@ it("saves all three allocations once with splitted flag and shared original tota
   expect(rows.map(r => r[16])).toEqual(["splitted","splitted","splitted"]);
   expect(rows.map(r => r[17])).toEqual([result.transactionId,result.transactionId,result.transactionId]);
   expect(rows.map(r => r[18])).toEqual([90,90,90]);
+  expect(rows.map(r => r[19])).toEqual(["K1", "K2", "K3"]);
+  expect(rows.map(r => r[20])).toEqual(["", "", ""]);
+  expect(gw.appendRows.mock.calls[0]?.[0]).toBe("Transactions!A1:U1");
   expect(new Set(rows.map(r => r[0])).size).toBe(3);
 });
 it("rejects children belonging to a different customer without writing", async () => {
